@@ -17,15 +17,10 @@ import android.graphics.Bitmap
 import com.androidharness.app.core.ChatMessage
 import com.androidharness.app.core.ImageRef
 
-/**
- * Stub for the lite build: on-device OCR (ML Kit) is removed to save space.
- * All methods return null/empty so callers degrade gracefully.
- */
+/** Stub for the lite build: on-device OCR (ML Kit) is removed to save space. */
 class ImageText(private val store: ImageStore) {
     suspend fun read(bitmap: Bitmap): String? = null
-
     suspend fun forMessages(messages: List<ChatMessage>): (ImageRef) -> String? = { null }
-
     companion object {
         fun block(label: String, text: String): String =
             "[Image reading is unavailable in this build. The model cannot see images.]"
@@ -90,18 +85,15 @@ def modify_file(rel, old, new):
 def apply_reductions():
     print("=== Applying reductions ===")
 
-    # 1. Replace ImageText.kt with a no-op stub (instead of deleting)
     image_text_path = ROOT / "app/src/main/java/com/androidharness/app/data/ImageText.kt"
     image_text_path.parent.mkdir(parents=True, exist_ok=True)
     image_text_path.write_text(STUB_IMAGETEXT)
     print("  REPLACED: ImageText.kt with stub")
 
-    # Remove mlkit dependency from build.gradle.kts
     modify_file("app/build.gradle.kts",
                 '    implementation(libs.mlkit.text.recognition)\n',
                 '')
 
-    # 2. Remove engine.js, mermaid, katex from assets
     delete_tree("app/src/main/assets/editor-tools/engine.js")
     print("  DELETED: engine.js")
     delete_tree("app/src/main/assets/richtext/mermaid")
@@ -109,7 +101,6 @@ def apply_reductions():
     delete_tree("app/src/main/assets/richtext/katex")
     print("  DELETED: katex/")
 
-    # 3. Remove non-English learn guides (keep guide.json only)
     learn_dir = ROOT / "app/src/main/assets/learn"
     if learn_dir.exists():
         count = 0
@@ -119,7 +110,6 @@ def apply_reductions():
                 count += 1
         print(f"  DELETED: {count} non-English learn guides")
 
-    # 4. LearnGuideAssets.kt: only English
     old = '''/** Locales that ship as guide-<language>.json next to the English guide. */
 private val directGuideLanguages = setOf(
     "ru", "ar", "fa", "de", "es", "ja", "si", "vi", "tr", "ms", "th",
@@ -144,12 +134,10 @@ internal fun learnGuideAsset(locale: Locale): String? = when {
 internal fun learnGuideAsset(locale: Locale): String? = null'''
     modify_file("app/src/main/java/com/androidharness/app/ui/learn/LearnGuideAssets.kt", old, new)
 
-    # 5. Change applicationId
     modify_file("app/build.gradle.kts",
                 'applicationId = "com.androidharness.app"',
                 'applicationId = "com.androidharness.app.lite13"')
 
-    # 6. TerminalScreen: launch Termux instead of embedded terminal
     terminal_screen = ROOT / "app/src/main/java/com/androidharness/app/ui/terminal/TerminalScreen.kt"
     if terminal_screen.exists():
         text = terminal_screen.read_text()
@@ -190,7 +178,6 @@ fun TerminalScreen(
         else:
             print("  SKIP: TerminalScreen.kt start pattern not found")
 
-    # 7. Revert any broken ImageText( replacements from previous run
     for kt in ROOT.rglob("*.kt"):
         text = kt.read_text()
         if "/* ImageText removed */ (" in text:
@@ -202,23 +189,31 @@ fun TerminalScreen(
 
 def build():
     apply_reductions()
-    # Clean and build, capturing full output
-    r = subprocess.run("./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1",
-                       shell=True, cwd=ROOT, capture_output=True, text=True, timeout=590)
-    full_output = r.stdout + r.stderr
-    # Write full output to a file for debugging
-    (ROOT / "build-output.txt").write_text(full_output)
-    # Print lines containing "error" or "Error" or "Unresolved"
+    # Stream output to file instead of capturing in memory
+    log_path = ROOT / "build-output.txt"
+    with open(log_path, "w") as logf:
+        proc = subprocess.Popen(
+            "./gradlew :app:assembleRelease --no-daemon --stacktrace",
+            shell=True, cwd=ROOT, stdout=logf, stderr=subprocess.STDOUT,
+        )
+        try:
+            proc.wait(timeout=3500)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            print("BUILD TIMED OUT after 3500s")
+            sys.exit(1)
+
+    full_output = log_path.read_text()
     print("=== ERROR LINES ===")
     for line in full_output.splitlines():
         low = line.lower()
-        if "error" in low or "unresolved" in low or "cannot" in low or "not found" in low:
+        if "error" in low or "unresolved" in low or "cannot" in low:
             print(line)
-    print("=== BUILD EXIT CODE:", r.returncode, "===")
+    print("=== BUILD EXIT CODE:", proc.returncode, "===")
     print("=== LAST 20 LINES ===")
     print("\n".join(full_output.splitlines()[-20:]))
 
-    # Find the APK
     apks = list((ROOT / "app/build/outputs/apk/release").glob("*.apk"))
     if apks:
         apk = apks[0]
