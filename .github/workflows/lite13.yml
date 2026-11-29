@@ -1,11 +1,10 @@
 name: lite13
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: recon or build
-        required: false
-        default: recon
+  push:
+    branches: [lite13]
+    paths-ignore:
+      - lite13-report.txt
+  workflow_dispatch: {}
 permissions:
   contents: write
 concurrency:
@@ -26,16 +25,16 @@ jobs:
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;27.2.12479018'
           sudo apt-get update && sudo apt-get install -y glslc
       - name: Run lite13
-        run: python3 scripts/lite13.py "${{ github.event.inputs.mode }}"
+        run: python3 scripts/lite13.py "$(cat lite13-mode.txt 2>/dev/null || echo recon)"
       - name: Commit report back to the branch
         run: |
           git config user.name lite13-bot
           git config user.email lite13-bot@local
           git add -f lite13-report.txt
-          if git diff --cached --quiet; then echo "report unchanged"; else git commit -m "lite13 report [${{ github.event.inputs.mode }}]" && git push; fi
+          if git diff --cached --quiet; then echo "report unchanged"; else git commit -m "lite13 report [skip ci]" && git push; fi
       - name: Upload APK
-        if: ${{ github.event.inputs.mode == 'build' }}
         uses: actions/upload-artifact@v7
         with:
           name: lite13-apk
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
