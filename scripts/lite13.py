@@ -11,6 +11,28 @@ MODE = (sys.argv[1] if len(sys.argv) > 1 else "recon").strip()
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REPORT = ROOT / "lite13-report.txt"
 
+STUB_IMAGETEXT = '''package com.androidharness.app.data
+
+import android.graphics.Bitmap
+import com.androidharness.app.core.ChatMessage
+import com.androidharness.app.core.ImageRef
+
+/**
+ * Stub for the lite build: on-device OCR (ML Kit) is removed to save space.
+ * All methods return null/empty so callers degrade gracefully.
+ */
+class ImageText(private val store: ImageStore) {
+    suspend fun read(bitmap: Bitmap): String? = null
+
+    suspend fun forMessages(messages: List<ChatMessage>): (ImageRef) -> String? = { null }
+
+    companion object {
+        fun block(label: String, text: String): String =
+            "[Image reading is unavailable in this build. The model cannot see images.]"
+    }
+}
+'''
+
 
 def add(line=""):
     global rep
@@ -68,9 +90,11 @@ def modify_file(rel, old, new):
 def apply_reductions():
     print("=== Applying reductions ===")
 
-    # 1. Remove OCR: delete ImageText.kt
-    delete_tree("app/src/main/java/com/androidharness/app/data/ImageText.kt")
-    print("  DELETED: ImageText.kt")
+    # 1. Replace ImageText.kt with a no-op stub (instead of deleting)
+    image_text_path = ROOT / "app/src/main/java/com/androidharness/app/data/ImageText.kt"
+    image_text_path.parent.mkdir(parents=True, exist_ok=True)
+    image_text_path.write_text(STUB_IMAGETEXT)
+    print("  REPLACED: ImageText.kt with stub")
 
     # Remove mlkit dependency from build.gradle.kts
     modify_file("app/build.gradle.kts",
@@ -166,13 +190,11 @@ fun TerminalScreen(
         else:
             print("  SKIP: TerminalScreen.kt start pattern not found")
 
-    # 7. Find and neutralize any remaining ImageText references
+    # 7. Revert any broken ImageText( replacements from previous run
     for kt in ROOT.rglob("*.kt"):
-        rel = kt.relative_to(ROOT)
         text = kt.read_text()
-        if "ImageText" in text:
-            print(f"  WARNING: ImageText referenced in {rel}")
-            text = text.replace("ImageText(", "/* ImageText removed */ (")
+        if "/* ImageText removed */ (" in text:
+            text = text.replace("/* ImageText removed */ (", "ImageText(")
             kt.write_text(text)
 
     print("Reductions applied.")
@@ -193,8 +215,8 @@ def build():
         if "error" in low or "unresolved" in low or "cannot" in low or "not found" in low:
             print(line)
     print("=== BUILD EXIT CODE:", r.returncode, "===")
-    print("=== LAST 30 LINES ===")
-    print("\n".join(full_output.splitlines()[-30:]))
+    print("=== LAST 20 LINES ===")
+    print("\n".join(full_output.splitlines()[-20:]))
 
     # Find the APK
     apks = list((ROOT / "app/build/outputs/apk/release").glob("*.apk"))
