@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""lite13: size-reduced AndroidHarness APK built on GitHub Actions.
-
-mode=recon : write lite13-report.txt with the facts needed to patch the tree.
-mode=build : (later) patch the tree and build :app:assembleRelease.
-"""
+"""lite13 build: size-reduced AndroidHarness APK."""
+import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 
@@ -12,10 +11,9 @@ MODE = (sys.argv[1] if len(sys.argv) > 1 else "recon").strip()
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REPORT = ROOT / "lite13-report.txt"
 
-rep = []
-
 
 def add(line=""):
+    global rep
     rep.append(str(line))
 
 
@@ -25,53 +23,173 @@ def sh(cmd):
 
 
 def recon():
+    global rep
+    rep = []
     add("# lite13 recon")
     add("## asset sizes (KiB)")
-    add(sh("du -sk app/src/main/assets/* | sort -rn | head -25"))
-    add("## mlkit / OCR files")
-    add(sh("grep -ril 'com.google.mlkit' app/src | head -40"))
+    add(sh("du -sk app/src/main/assets/* 2>/dev/null | sort -rn | head -25"))
     add("## mlkit call sites")
-    add(sh("grep -rn -e mlkit -e TextRecognition -e InputImage app/src/main/java --include=*.kt | head -50"))
-    add("## editor-tools / engine.js refs")
-    add(sh("grep -rn -e 'editor-tools' -e 'engine.js' app/src/main/java --include=*.kt | head -40"))
-    add("## asset loading API used")
-    add(sh("grep -rn -e 'WebViewAssetLoader' -e 'appassets' -e 'assets.open' -e 'readAsset' -e 'loadDataWithBaseURL' app/src/main/java --include=*.kt | head -40"))
-    add("## mermaid / katex refs")
-    add(sh("grep -rn -e mermaid -e katex app/src/main/java --include=*.kt | head -40"))
+    add(sh("grep -rn 'com.google.mlkit' app/src/main/java 2>/dev/null | head -20"))
+    add("## editor-tools refs")
+    add(sh("grep -rn 'editor-tools' app/src/main/java 2>/dev/null | head -20"))
     add("## learn guide refs")
-    add(sh("grep -rn -e 'learn/guide' -e 'guide-' app/src/main/java --include=*.kt | head -20"))
-    add("## learn assets present")
-    add(sh("ls app/src/main/assets/learn | head -40"))
-    add("## termux refs")
-    add(sh("grep -rn -e 'com.termux' -e Termux app/src/main/java app/src/main/AndroidManifest.xml | head -30"))
-    add("## terminal wiring")
-    add(sh("grep -rn -e InteractiveTerminalManager -e 'TerminalSession' -e 'libharness_pty' -e 'Pty(' app/src/main/java --include=*.kt | head -40"))
-    add("## native libs loaded")
-    add(sh("grep -rn -e loadLibrary -e nativeStart app/src/main/java --include=*.kt | head -25"))
-    add("## composer ime/keyboard lines")
-    add(sh("grep -n -e imeAction -e WindowInsets -e isImeVisible -e ImeAction -e KeyboardOptions -e keyboard -e Keyboard app/src/main/java/com/androidharness/app/ui/chat/components/MessageComposer.kt | head -60"))
-    add("## extra keys")
-    add(sh("grep -rn ExtraKeys app/src/main/java | head -20"))
-    add("## build.gradle.kts relevant blocks")
-    add(sh("grep -n -B2 -A8 -e 'androidResources' -e 'resConfigs' -e 'signingConfigs' -e 'packaging {' app/build.gradle.kts | head -70"))
-    add("## heavy dependencies")
-    add(sh("grep -n -e mlkit -e 'material-icons-extended' -e backdrop -e sora app/build.gradle.kts | head -20"))
-    add("## terminal/pty file sizes")
-    add(sh("wc -l app/src/main/java/com/androidharness/app/terminal/*.kt app/src/main/java/com/androidharness/app/ui/terminal/*.kt"))
-    add("## cpp sources")
-    add(sh("ls -la app/src/main/cpp | head -20"))
+    add(sh("grep -rn 'learn/guide' app/src/main/java 2>/dev/null | head -20"))
+    add("## terminal refs")
+    add(sh("grep -rn 'com.termux' app/src/main 2>/dev/null | head -20"))
+    REPORT.write_text("\n".join(rep) + "\n")
+    print("\n".join(rep))
+    print("REPORT WRITTEN", REPORT)
+
+
+def delete_tree(rel):
+    p = ROOT / rel
+    if p.is_dir():
+        shutil.rmtree(p, ignore_errors=True)
+    elif p.is_file():
+        p.unlink(missing_ok=True)
+
+
+def modify_file(rel, old, new):
+    p = ROOT / rel
+    if not p.exists():
+        print(f"  SKIP (missing): {rel}")
+        return False
+    text = p.read_text()
+    if old not in text:
+        print(f"  SKIP (pattern not found): {rel}")
+        return False
+    p.write_text(text.replace(old, new, 1))
+    print(f"  MODIFIED: {rel}")
+    return True
+
+
+def apply_reductions():
+    print("=== Applying reductions ===")
+
+    # 1. Remove OCR: delete ImageText.kt
+    delete_tree("app/src/main/java/com/androidharness/app/data/ImageText.kt")
+    print("  DELETED: ImageText.kt")
+
+    # Remove mlkit dependency from build.gradle.kts
+    modify_file("app/build.gradle.kts",
+                '    implementation(libs.mlkit.text.recognition)\n',
+                '')
+
+    # 2. Remove engine.js, mermaid, katex from assets
+    delete_tree("app/src/main/assets/editor-tools/engine.js")
+    print("  DELETED: engine.js")
+    delete_tree("app/src/main/assets/richtext/mermaid")
+    print("  DELETED: mermaid/")
+    delete_tree("app/src/main/assets/richtext/katex")
+    print("  DELETED: katex/")
+
+    # 3. Remove non-English learn guides (keep guide.json only)
+    learn_dir = ROOT / "app/src/main/assets/learn"
+    if learn_dir.exists():
+        count = 0
+        for p in learn_dir.iterdir():
+            if p.is_file() and p.name != "guide.json" and p.name.startswith("guide-"):
+                p.unlink()
+                count += 1
+        print(f"  DELETED: {count} non-English learn guides")
+
+    # 4. LearnGuideAssets.kt: only English
+    old = '''/** Locales that ship as guide-<language>.json next to the English guide. */
+private val directGuideLanguages = setOf(
+    "ru", "ar", "fa", "de", "es", "ja", "si", "vi", "tr", "ms", "th",
+    "fr", "hi", "ko", "ta", "bn",
+)
+
+/** The bundled guide for [locale], or null when English is the right choice. */
+internal fun learnGuideAsset(locale: Locale): String? = when {
+    locale.language == "zh" ->
+        if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) {
+            "learn/guide-zh-Hant.json"
+        } else {
+            "learn/guide-zh-CN.json"
+        }
+    locale.language == "pt" -> "learn/guide-pt-BR.json"
+    locale.language == "id" || locale.language == "in" -> "learn/guide-id.json"
+    locale.language == "fil" || locale.language == "tl" -> "learn/guide-fil.json"
+    locale.language in directGuideLanguages -> "learn/guide-${locale.language}.json"
+    else -> null
+}'''
+    new = '''/** Only English guide is bundled in this build. */
+internal fun learnGuideAsset(locale: Locale): String? = null'''
+    modify_file("app/src/main/java/com/androidharness/app/ui/learn/LearnGuideAssets.kt", old, new)
+
+    # 5. Change applicationId
+    modify_file("app/build.gradle.kts",
+                'applicationId = "com.androidharness.app"',
+                'applicationId = "com.androidharness.app.lite13"')
+
+    # 6. TerminalScreen: launch Termux instead of embedded terminal
+    terminal_screen = ROOT / "app/src/main/java/com/androidharness/app/ui/terminal/TerminalScreen.kt"
+    if terminal_screen.exists():
+        text = terminal_screen.read_text()
+        old_start = '''@Composable
+fun TerminalScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    sessionId: String? = null,
+    projectId: String? = null,
+) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current'''
+        new_start = '''@Composable
+fun TerminalScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    sessionId: String? = null,
+    projectId: String? = null,
+) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    // Lite build: the embedded terminal is removed; launch the user's Termux app instead.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
+                setPackage("com.termux")
+                addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            uiContext.startActivity(intent)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(uiContext, "Termux is not installed. Install it from the workspace.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        onBack()
+    }
+    return'''
+        if old_start in text:
+            terminal_screen.write_text(text.replace(old_start, new_start, 1))
+            print("  MODIFIED: TerminalScreen.kt (Termux launch)")
+        else:
+            print("  SKIP: TerminalScreen.kt start pattern not found")
+
+    print("Reductions applied.")
 
 
 def build():
-    add("# lite13 build (not implemented yet)")
-    add(sh("echo pending"))
+    apply_reductions()
+    # Clean and build
+    r = subprocess.run("./gradlew :app:assembleRelease --no-daemon --stacktrace",
+                       shell=True, cwd=ROOT, capture_output=True, text=True, timeout=590)
+    print("=== BUILD STDOUT (last 80 lines) ===")
+    print("\n".join(r.stdout.splitlines()[-80:]))
+    print("=== BUILD STDERR (last 40 lines) ===")
+    print("\n".join(r.stderr.splitlines()[-40:]))
+    print(f"BUILD EXIT CODE: {r.returncode}")
+
+    # Find the APK
+    apks = list((ROOT / "app/build/outputs/apk/release").glob("*.apk"))
+    if apks:
+        apk = apks[0]
+        size = apk.stat().st_size
+        print(f"APK: {apk} ({size} bytes, {size/1048576:.2f} MiB)")
+    else:
+        print("NO APK FOUND")
+        sys.exit(1)
 
 
 if MODE == "build":
     build()
 else:
     recon()
-
-REPORT.write_text("\n".join(rep) + "\n")
-print("\n".join(rep))
-print("REPORT WRITTEN", REPORT)
