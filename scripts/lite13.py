@@ -36,6 +36,8 @@ def recon():
     add(sh("grep -rn 'learn/guide' app/src/main/java 2>/dev/null | head -20"))
     add("## terminal refs")
     add(sh("grep -rn 'com.termux' app/src/main 2>/dev/null | head -20"))
+    add("## ImageText refs")
+    add(sh("grep -rn 'ImageText' app/src 2>/dev/null | head -20"))
     REPORT.write_text("\n".join(rep) + "\n")
     print("\n".join(rep))
     print("REPORT WRITTEN", REPORT)
@@ -164,19 +166,35 @@ fun TerminalScreen(
         else:
             print("  SKIP: TerminalScreen.kt start pattern not found")
 
+    # 7. Find and neutralize any remaining ImageText references
+    for kt in ROOT.rglob("*.kt"):
+        rel = kt.relative_to(ROOT)
+        text = kt.read_text()
+        if "ImageText" in text:
+            print(f"  WARNING: ImageText referenced in {rel}")
+            text = text.replace("ImageText(", "/* ImageText removed */ (")
+            kt.write_text(text)
+
     print("Reductions applied.")
 
 
 def build():
     apply_reductions()
-    # Clean and build
-    r = subprocess.run("./gradlew :app:assembleRelease --no-daemon --stacktrace",
+    # Clean and build, capturing full output
+    r = subprocess.run("./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1",
                        shell=True, cwd=ROOT, capture_output=True, text=True, timeout=590)
-    print("=== BUILD STDOUT (last 80 lines) ===")
-    print("\n".join(r.stdout.splitlines()[-80:]))
-    print("=== BUILD STDERR (last 40 lines) ===")
-    print("\n".join(r.stderr.splitlines()[-40:]))
-    print(f"BUILD EXIT CODE: {r.returncode}")
+    full_output = r.stdout + r.stderr
+    # Write full output to a file for debugging
+    (ROOT / "build-output.txt").write_text(full_output)
+    # Print lines containing "error" or "Error" or "Unresolved"
+    print("=== ERROR LINES ===")
+    for line in full_output.splitlines():
+        low = line.lower()
+        if "error" in low or "unresolved" in low or "cannot" in low or "not found" in low:
+            print(line)
+    print("=== BUILD EXIT CODE:", r.returncode, "===")
+    print("=== LAST 30 LINES ===")
+    print("\n".join(full_output.splitlines()[-30:]))
 
     # Find the APK
     apks = list((ROOT / "app/build/outputs/apk/release").glob("*.apk"))
@@ -193,3 +211,5 @@ if MODE == "build":
     build()
 else:
     recon()
+    REPORT.write_text("\n".join(rep) + "\n")
+    print("REPORT WRITTEN", REPORT)
