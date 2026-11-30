@@ -178,6 +178,66 @@ fun TerminalScreen(
         else:
             print("  SKIP: TerminalScreen.kt start pattern not found")
 
+    # 7. Keyboard changes in MessageComposer.kt
+    mc = ROOT / "app/src/main/java/com/androidharness/app/ui/chat/components/MessageComposer.kt"
+    if mc.exists():
+        text = mc.read_text()
+        # 7a. Add LocalSoftwareKeyboardController import
+        old_import = "import androidx.compose.ui.platform.LocalFocusManager"
+        new_import = "import androidx.compose.ui.platform.LocalFocusManager\nimport androidx.compose.ui.platform.LocalSoftwareKeyboardController"
+        if old_import in text:
+            text = text.replace(old_import, new_import, 1)
+            print("  MODIFIED: MessageComposer.kt (added keyboard controller import)")
+        # 7b. Add keyboardController val after haptics
+        old_haptics = "    val haptics = LocalHapticFeedback.current"
+        new_haptics = "    val haptics = LocalHapticFeedback.current\n    val keyboardController = LocalSoftwareKeyboardController.current"
+        if old_haptics in text:
+            text = text.replace(old_haptics, new_haptics, 1)
+            print("  MODIFIED: MessageComposer.kt (added keyboardController val)")
+        # 7c. Change capitalization to None
+        old_cap = "                            capitalization = KeyboardCapitalization.Sentences,"
+        new_cap = "                            capitalization = KeyboardCapitalization.None,"
+        if old_cap in text:
+            text = text.replace(old_cap, new_cap, 1)
+            print("  MODIFIED: MessageComposer.kt (capitalization None)")
+        # 7d. Add Enter key fallback in onPreviewKeyEvent
+        old_enter = """                            .onPreviewKeyEvent { event ->
+                                if (desktopInput && !event.isCtrlPressed && event.key == Key.Tab) {
+                                    if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(
+                                        if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+                                    true
+                                } else if (desktop && event.isCtrlPressed && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+                                    if (event.type == KeyEventType.KeyUp && canSend && sendAllowed) onSend()
+                                    true
+                                } else false
+                            },"""
+        new_enter = """                            .onPreviewKeyEvent { event ->
+                                if (desktopInput && !event.isCtrlPressed && event.key == Key.Tab) {
+                                    if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(
+                                        if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+                                    true
+                                } else if (desktop && event.isCtrlPressed && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+                                    if (event.type == KeyEventType.KeyUp && canSend && sendAllowed) onSend()
+                                    true
+                                } else if (event.type == KeyEventType.KeyUp && event.key == Key.Enter) {
+                                    // Mobile Enter: send if there's content, otherwise close keyboard (Back fallback).
+                                    if (canSend && sendAllowed) {
+                                        onSend()
+                                        true
+                                    } else {
+                                        keyboardController?.hide()
+                                        focusManager.clearFocus()
+                                        true
+                                    }
+                                } else false
+                            },"""
+        if old_enter in text:
+            text = text.replace(old_enter, new_enter, 1)
+            print("  MODIFIED: MessageComposer.kt (Enter key fallback)")
+        else:
+            print("  SKIP: MessageComposer.kt Enter pattern not found")
+        mc.write_text(text)
+
     for kt in ROOT.rglob("*.kt"):
         text = kt.read_text()
         if "/* ImageText removed */ (" in text:
@@ -189,7 +249,6 @@ fun TerminalScreen(
 
 def build():
     apply_reductions()
-    # Stream output to file instead of capturing in memory
     log_path = ROOT / "build-output.txt"
     with open(log_path, "w") as logf:
         proc = subprocess.Popen(
