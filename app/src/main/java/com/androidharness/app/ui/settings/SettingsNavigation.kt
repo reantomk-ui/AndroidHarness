@@ -321,7 +321,7 @@ internal fun settingsDisplayGroups(entries: List<SettingsSearchEntry>) =
 internal val settingsCodingGroups = listOf(
     R.string.settings_coding_workflow to listOf(SettingsPage.AGENT, SettingsPage.SUBAGENT, SettingsPage.CHAT, SettingsPage.CONFIGURATION),
     R.string.settings_coding_intelligence to listOf(SettingsPage.SKILLS, SettingsPage.PLUGINS, SettingsPage.CODE_INTELLIGENCE, SettingsPage.CAVEMAN),
-    R.string.settings_coding_execution to listOf(SettingsPage.WORKSPACE, SettingsPage.ENVIRONMENT),
+    R.string.settings_coding_execution to listOf(SettingsPage.WORKSPACE),
 )
 
 internal val settingsCodingPages = settingsCodingGroups.flatMap { it.second }
