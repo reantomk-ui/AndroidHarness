@@ -34,6 +34,7 @@ internal fun ChatSelectionToolbar(count: Int, allSelected: Boolean, allArchived:
             }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(Triple(SidebarChatAction.DETAILS, R.string.sidebar_details, Icons.Outlined.Info),
+                    Triple(SidebarChatAction.COMBINE, R.string.sidebar_combine, Icons.Outlined.MergeType),
                     Triple(SidebarChatAction.ARCHIVE, if (allArchived) R.string.ui_unarchive else R.string.ui_archive, Icons.Outlined.Archive),
                     Triple(SidebarChatAction.DELETE, R.string.settings_action_delete, Icons.Outlined.DeleteOutline)).forEach { (action, label, icon) ->
                     FilledTonalButton(onClick = { onAction(action) }, enabled = !busy, modifier = Modifier.weight(1f).fillMaxHeight(),

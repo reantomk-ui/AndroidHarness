@@ -77,7 +77,7 @@ object ModelCatalog {
     @Volatile var chatGptModels: (suspend (String) -> List<ModelEntry>)? = null
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().vpnFriendly()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -124,7 +124,7 @@ object ModelCatalog {
         val authed = apiKey.isNotBlank() && apiKey != OpenAiCompatProvider.LOCAL_KEY
         val (url, requestBuilder) = when (config.type) {
             // Responses is OpenAI-only; its model listing is identical.
-            ProviderType.OPENAI_COMPAT, ProviderType.OPENAI_RESPONSES ->
+            ProviderType.OPENAI_COMPAT, ProviderType.OPENAI_RESPONSES, ProviderType.GOOGLE_AI_MODE ->
                 config.baseUrl.trimEnd('/') + "/models" to
                     Request.Builder().apply { if (authed) header("Authorization", "Bearer $apiKey") }
 
@@ -151,7 +151,7 @@ object ModelCatalog {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
             ?: return emptyList()
         return when (type) {
-            ProviderType.OPENAI_COMPAT, ProviderType.OPENAI_RESPONSES, ProviderType.ANTHROPIC ->
+            ProviderType.OPENAI_COMPAT, ProviderType.OPENAI_RESPONSES, ProviderType.ANTHROPIC, ProviderType.GOOGLE_AI_MODE ->
                 root["data"]?.jsonArrayOrAbsent()?.mapNotNull { el ->
                     val obj = el as? JsonObject ?: return@mapNotNull null
                     val id = (obj["id"] as? JsonPrimitive)?.takeIf { it.isString }

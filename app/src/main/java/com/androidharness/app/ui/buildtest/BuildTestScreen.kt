@@ -133,7 +133,6 @@ fun BuildTestScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onOpenFile: (String, Int) -> Unit,
-    onOpenTerminal: () -> Unit,
     onFixWithAgent: (String) -> Unit,
     sessionId: String? = null,
     projectId: String? = null,
@@ -260,9 +259,6 @@ fun BuildTestScreen(
                 subtitle = project?.name ?: uiContext.getString(R.string.ui_project_checks),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = onOpenTerminal) {
-                        Icon(Icons.Outlined.Terminal, contentDescription = uiContext.getString(R.string.ui_open_terminal))
-                    }
                 },
             )
         },

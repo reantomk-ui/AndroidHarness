@@ -4,7 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.os.Bundle
 import com.androidharness.app.HarnessApp
-import com.androidharness.app.data.TerminalManager
 import com.androidharness.app.workspace.FileFs
 import java.io.File
 import moe.shizuku.server.IShizukuService
@@ -260,7 +259,7 @@ class ShizukuCompatibilityDeviceTest {
             assertEquals(ExecutionTier.PRIVILEGED, routed.tier)
             assertEquals("2000", routed.rawOutput.trim())
             assertEquals("routed-error", routed.rawStderr)
-            val terminal = TerminalManager(context, container.linuxEnv, manager, container.runManager)
+            val terminal = com.androidharness.app.data.TermuxTerminalManager(context, context.cacheDir)
             try {
                 terminal.useWorkspace(FileFs(File("/data/local/tmp")))
                 withTimeout(5_000) { terminal.state.first { it.privileged } }

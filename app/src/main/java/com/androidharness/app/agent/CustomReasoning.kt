@@ -1,6 +1,7 @@
 package com.androidharness.app.agent
 
 import com.androidharness.app.llm.ProviderConfig
+import com.androidharness.app.llm.ReasoningDefaults
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.serialization.Serializable

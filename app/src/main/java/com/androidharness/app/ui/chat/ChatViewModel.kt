@@ -30,6 +30,10 @@ import com.androidharness.app.llm.ProviderConfig
 import com.androidharness.app.llm.ProviderType
 import com.androidharness.app.llm.effectiveApiKey
 import com.androidharness.app.llm.RequestOptions
+import okhttp3.MediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -971,6 +976,68 @@ class ChatViewModel(
             setMode(AgentMode.PLAN)
         }
 
+        // /parallel <goal> — fan out to ALL configured providers simultaneously,
+        // 1-second deadline, fastest complete answer wins.
+        if (resolved.kind == SlashCommands.Kind.PARALLEL) {
+            val goal = resolved.agentText ?: return false
+            viewModelScope.launch {
+                try {
+                    val providers = c.providers.current()
+                        .filter { it.type == com.androidharness.app.llm.ProviderType.OPENAI_COMPAT
+                            && it.baseUrl.trimEnd('/') != "api.openai.com"
+                            && it.enabled }
+                    if (providers.size < 2) {
+                        _state.update { it.copy(error = "Parallel AI needs 2+ configured providers. Run self_configure first.") }
+                        return@launch
+                    }
+                    val sid = ensureSession(goal.take(48))
+                    val results = mutableMapOf<String, String>()
+                    val latch = java.util.concurrent.CountDownLatch(providers.size)
+                    providers.forEach { provider ->
+                        kotlinx.coroutines.GlobalScope.launch {
+                            try {
+                                val answer = withTimeout(1000L) {
+                                    callProviderParallel(provider, goal, sid)
+                                }
+                                results[provider.id] = answer
+                            } catch (e: Exception) {
+                                results[provider.id] = "Error: ${e.message ?: "timeout"}"
+                            } finally {
+                                latch.countDown()
+                            }
+                        }
+                    }
+                    latch.await(1000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    val winner = results.firstOrNull { it.value.isNotBlank() && !it.value.startsWith("Error:") }
+                    val response = buildString {
+                        append("=== Parallel AI: ${providers.size} providers, 1s deadline ===\n\n")
+                        append("🏆 Fastest answer:\n")
+                        if (winner != null) {
+                            append("${winner.second}\n\n")
+                        } else {
+                            append("No provider completed within 1 second.\n\n")
+                        }
+                        append("All responses:\n")
+                        results.forEach { (id, answer) ->
+                            val p = providers.find { it.id == id }!!
+                            append("\n[$p]:\n$answer\n")
+                        }
+                    }
+                    // Save as assistant message
+                    c.sessions.addMessage(sid, com.androidharness.app.core.ChatMessage(
+                        id = null,
+                        role = com.androidharness.app.core.Role.ASSISTANT,
+                        text = response.toString(),
+                        createdAt = System.currentTimeMillis(),
+                    ))
+                    _state.update { it.copy(error = null) }
+                } catch (e: Exception) {
+                    _state.update { it.copy(error = e.message ?: "Parallel AI failed") }
+                }
+            }
+            return true
+        }
+
         val agentText = resolved.agentText ?: return false
         val command = resolved.command
         if (command != null && (com.androidharness.app.skills.CommandTemplate.shellCommands(agentText).isNotEmpty() ||
@@ -1172,6 +1239,54 @@ class ChatViewModel(
             return true
         }
         return startRun(agentText)
+    }
+
+    /** Calls one provider's /chat/completions and returns the answer text. */
+    private suspend fun callProviderParallel(provider: com.androidharness.app.llm.ProviderConfig, goal: String, sid: String): String {
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val baseUrl = provider.baseUrl.trimEnd('/')
+            val chatUrl = "$baseUrl/chat/completions"
+            val body = kotlinx.serialization.json.buildJsonObject {
+                put("model", provider.model)
+                kotlinx.serialization.json.putJsonArray("messages") {
+                    add(kotlinx.serialization.json.buildJsonObject {
+                        put("role", "user")
+                        put("content", goal)
+                    })
+                }
+                put("max_tokens", 500)
+                put("stream", false)
+                put("temperature", 0.7)
+            }
+            val request = okhttp3.Request.Builder()
+                .url(chatUrl)
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer ${provider.effectiveApiKey(null)}")
+                .post(okhttp3.RequestBody.create(
+                    body.toString(),
+                    okhttp3.MediaType.Companion.parse("application/json")!!
+                ))
+                .build()
+            val response = c.fetchClient.newCall(request).execute()
+            if (!response.isSuccessful) {
+                throw RuntimeException("HTTP ${response.code}: ${response.message}")
+            }
+            val bodyStr = response.body()?.string() ?: ""
+            response.close()
+            // Extract answer text
+            try {
+                val json = kotlinx.serialization.json.Json.parseToJsonElement(bodyStr).jsonObject
+                val choices = json["choices"]?.jsonArrayOrAbsent()
+                if (choices != null && choices.isNotEmpty()) {
+                    choices.firstOrNull()?.jsonObjectOrAbsent()?.get("message")?.jsonObjectOrAbsent()?.get("content")?.jsonPrimitive?.content
+                        ?: "No answer"
+                } else {
+                    json["content"]?.jsonPrimitive?.content ?: json["output"]?.jsonPrimitive?.content ?: "No answer"
+                }
+            } catch (e: Exception) {
+                "Parse error: ${e.message}. Raw: ${bodyStr.take(200)}"
+            }
+        }
     }
 
     fun cancelQueuedMessage() {

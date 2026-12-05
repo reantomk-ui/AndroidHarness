@@ -87,7 +87,7 @@ internal object RunTips {
         RunTip("caveman", R.string.tip_caveman, TipScope.CODE, SettingsPage.CAVEMAN, relevant = { !it.cavemanInstalled }),
         RunTip("telegram", R.string.tip_telegram, page = SettingsPage.TELEGRAM),
         RunTip("config", R.string.tip_config, TipScope.CODE, SettingsPage.CONFIGURATION),
-        RunTip("shizuku", R.string.tip_shizuku, TipScope.CODE, SettingsPage.ENVIRONMENT, R.string.settings_anchor_system_paths),
+        RunTip("shizuku", R.string.tip_shizuku, TipScope.CODE, SettingsPage.TROUBLESHOOTING, R.string.settings_anchor_system_paths),
         RunTip("plugins", R.string.tip_plugins, TipScope.CODE, SettingsPage.PLUGINS),
         RunTip("language", R.string.tip_language, page = SettingsPage.LANGUAGE),
         RunTip("backup", R.string.tip_backup, page = SettingsPage.BACKUP),

@@ -17,6 +17,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.androidharness.app.R
 import com.androidharness.app.ui.chat.components.ChatAppearance
+import com.androidharness.app.ui.terminal.TermuxChatView
+import androidx.compose.ui.Alignment
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -201,7 +203,6 @@ fun ChatScreen(
     onOpenDrawer: () -> Unit,
     onOpenFile: (path: String, line: Int?) -> Unit,
     onNewChat: () -> Unit,
-    onOpenTerminal: () -> Unit,
     onOpenFiles: () -> Unit = {},
     onOpenSubagent: (toolCallId: String) -> Unit,
     onOpenSettings: () -> Unit = {},
@@ -218,7 +219,7 @@ fun ChatScreen(
         })
         val conversation by viewModel.state.collectAsStateWithLifecycle()
         com.androidharness.app.ui.theme.HarnessCanvasBackdrop(appearance.harnessCanvas, conversation.conversation.isChat, Modifier.fillMaxSize()) {
-        ChatScreenContent(viewModel, onOpenDrawer, onOpenFile, onNewChat, onOpenTerminal,
+        ChatScreenContent(viewModel, onOpenDrawer, onOpenFile, onNewChat,
             onOpenFiles, onOpenSubagent, onOpenSettings, onNavigateToSession, searchMessageId, onSelectSection, onNavigateToMessage)
         }
     }
@@ -231,7 +232,6 @@ private fun ChatScreenContent(
     onOpenDrawer: () -> Unit,
     onOpenFile: (path: String, line: Int?) -> Unit,
     onNewChat: () -> Unit,
-    onOpenTerminal: () -> Unit,
     onOpenFiles: () -> Unit = {},
     onOpenSubagent: (toolCallId: String) -> Unit,
     onOpenSettings: () -> Unit = {},
@@ -255,6 +255,10 @@ private fun ChatScreenContent(
             ?: kotlinx.coroutines.flow.flowOf(emptyMap())
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
     val globalSettings by viewModel.container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    // Start the embedded Termux terminal when the chat opens so shell and AI share one view.
+    LaunchedEffect(Unit) {
+        viewModel.container.terminal.ensureStarted()
+    }
     val savedAnswerIds by remember(state.sessionId) {
         state.sessionId?.let { viewModel.container.sessions.savedAnswerIds(it) } ?: kotlinx.coroutines.flow.flowOf(emptySet())
     }.collectAsStateWithLifecycle(initialValue = emptySet())
@@ -1627,7 +1631,6 @@ private fun ChatScreenContent(
                 onPickModel = {
                     activeModelPickerTarget = state.modelSelectionTarget
                 },
-                onOpenTerminal = onOpenTerminal,
                 onSetThinking = viewModel::setThinkingLevel,
                 onSetPermission = viewModel::setPermissionMode,
                 onSetMode = viewModel::setMode,
@@ -2924,8 +2927,22 @@ private fun ChatScreenContent(
                             attachedResponseJson = null
                             slashExpanded = false
                         }
+                        // ALSO send to terminal — one chat, AI + shell simultaneously
+                        if (payload.isNotBlank()) {
+                            viewModel.container.terminal.send(payload)
+                        }
                     }
                 }
+                // Embedded Termux terminal: shell and AI share one chat view.
+                // Visible as a strip at the bottom of the message area, above the input composer.
+                com.androidharness.app.ui.terminal.TermuxChatView(
+                    container = viewModel.container,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .heightIn(min = 120.dp, max = 300.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+
                 MessageComposer(
                     contextRing = com.androidharness.app.ui.chat.components.rememberContextRing(
                         state = state,

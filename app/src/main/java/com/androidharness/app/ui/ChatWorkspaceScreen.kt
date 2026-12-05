@@ -34,7 +34,6 @@ import com.androidharness.app.ui.chat.ChatViewModel
 import com.androidharness.app.ui.common.BiometricAuth
 import com.androidharness.app.ui.files.*
 import com.androidharness.app.ui.github.GitHubWorkspaceDialog
-import com.androidharness.app.ui.terminal.TerminalScreen
 import kotlinx.coroutines.launch
 import com.androidharness.app.ui.common.IconButton
 
@@ -44,7 +43,6 @@ fun ChatWorkspaceScreen(
     onOpenDrawer: () -> Unit,
     onOpenFile: (String, Int?) -> Unit,
     onNewChat: () -> Unit,
-    onOpenTerminal: () -> Unit,
     onOpenFiles: () -> Unit = {},
     onOpenSubagent: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
@@ -84,7 +82,7 @@ fun ChatWorkspaceScreen(
     }
 
     if (chatState.conversation.isChat) {
-        ChatScreen(viewModel, onOpenDrawer, onOpenFile, onNewChat, onOpenTerminal, onOpenFiles,
+        ChatScreen(viewModel, onOpenDrawer, onOpenFile, onNewChat, onOpenFiles,
             onOpenSubagent, onOpenSettings, onNavigateToSession, searchMessageId, onSelectSection, onNavigateToMessage)
         return
     }
@@ -161,7 +159,7 @@ fun ChatWorkspaceScreen(
                     } else onOpenFile(path, atLine)
                 }, commands = listOf(
                     WorkspaceCommand(uiContext.getString(R.string.ui_open_files_925), uiContext.getString(R.string.ui_browse_this_workspace), Icons.Outlined.Folder) { workspaceTools = null; if(embedded) showTool("Files") else onOpenFiles() },
-                    WorkspaceCommand(uiContext.getString(R.string.ui_open_terminal), uiContext.getString(R.string.ui_terminal_for_this_workspace), Icons.Outlined.Terminal) { workspaceTools = null; if(embedded) showTool("Terminal") else onOpenTerminal() },
+                    WorkspaceCommand(uiContext.getString(R.string.ui_open_terminal), uiContext.getString(R.string.ui_terminal_for_this_workspace), Icons.Outlined.Terminal) { workspaceTools = null; if(embedded) showTool("Terminal") else {} },
                     WorkspaceCommand(uiContext.getString(R.string.ui_open_settings), uiContext.getString(R.string.ui_app_preferences_and_connections), Icons.Outlined.Settings) { workspaceTools = null; guard.navigate(onOpenSettings) },
                 ))
         }
@@ -191,7 +189,6 @@ fun ChatWorkspaceScreen(
                                     toolsUsed = true; panelOpen = true; compactOpen = !wide
                                 } else onOpenFile(path, initialLine)
                             }, onNewChat = { guard.navigate(onNewChat) },
-                            onOpenTerminal = { if (embedded) showTool("Terminal") else onOpenTerminal() },
                             onOpenFiles = { if (embedded) showTool("Files") else onOpenFiles() },
                             onOpenSubagent = { guard.navigate { onOpenSubagent(it) } },
                             onOpenSettings = { guard.navigate(onOpenSettings) },
@@ -200,7 +197,6 @@ fun ChatWorkspaceScreen(
                     }, panel = {
                         if (desktop || toolsUsed) Box(Modifier.fillMaxSize()) {
                             if (file != null) WorkspaceEditorScreen(container, file!!, initialLine = line.takeIf { it > 0 }, requestId = fileRequest,
-                                onOpenTerminal = { showTool("Terminal") },
                                 sessionId = chatState.sessionId, onBack = { file = null }, navigationGuard = guard,
                                 onAskAgent = { sourceId, prompt ->
                                     scope.launch {
@@ -219,13 +215,11 @@ fun ChatWorkspaceScreen(
                                 })
                             else savedTools.SaveableStateProvider(tool) {
                                 when (tool) {
-                                    "Terminal" -> TerminalScreen(container, onBack = ::closePanel, sessionId = chatState.sessionId)
                                     "Changes" -> chatState.sessionId?.let { sid -> ChangesScreen(container, sid,
                                         onBack = ::closePanel, onAskAgent = { container.pendingAgentPrompt.value = it; closePanel() }) }
                                     else -> FilesScreen(container, sessionId = chatState.sessionId, onBack = ::closePanel,
                                         onOpenFile = { selectFile(it, null) },
                                         onOpenFileAtLine = ::selectFile,
-                                        onOpenTerminal = { showTool("Terminal") },
                                         onOpenChanges = chatState.sessionId?.let { { showTool("Changes") } })
                                 }
                             }

@@ -94,7 +94,7 @@ class SettingsNavigationTest {
         assertTrue(SettingsPage.CODING.onHome)
         for (page in listOf(SettingsPage.SUBAGENT, SettingsPage.AGENT, SettingsPage.CHAT,
             SettingsPage.SKILLS, SettingsPage.CODE_INTELLIGENCE, SettingsPage.CAVEMAN,
-            SettingsPage.WORKSPACE, SettingsPage.ENVIRONMENT)) {
+            SettingsPage.WORKSPACE)) {
             assertFalse(page.onHome)
             assertEquals(R.string.settings_group_coding, page.group)
             assertTrue(page in matchingSettingsPages(page.keywords.substringBefore(' '), settingsTestStrings()))

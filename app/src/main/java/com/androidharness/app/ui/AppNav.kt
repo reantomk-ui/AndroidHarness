@@ -297,6 +297,7 @@ fun AppNav(container: AppContainer) {
     var projectName by remember { mutableStateOf("") }
     var detailsSession by remember { mutableStateOf<SessionEntity?>(null) }
     var deletingSession by remember { mutableStateOf<SessionEntity?>(null) }
+var combiningSession by remember { mutableStateOf<SessionEntity?>(null) }
     var selectedChatIds by androidx.compose.runtime.saveable.rememberSaveable(activeKind) { mutableStateOf(emptyList<String>()) }
     var batchDetails by remember { mutableStateOf(emptySet<String>()) }
     var batchDelete by remember { mutableStateOf(emptySet<String>()) }
@@ -386,6 +387,7 @@ fun AppNav(container: AppContainer) {
                 if (sidebarSnackbar.showSnackbar(if (wasArchived) uiContext.getString(R.string.ui_chat_restored) else uiContext.getString(R.string.ui_chat_archived), actionLabel = uiContext.getString(R.string.ui_undo)) ==
                     androidx.compose.material3.SnackbarResult.ActionPerformed) container.settings.setArchived(session.id, wasArchived)
             }
+            SidebarChatAction.COMBINE -> combiningSession = session
         }
     }
     fun selectedChatAction(ids: Set<String>, action: SidebarChatAction) {
@@ -426,6 +428,19 @@ fun AppNav(container: AppContainer) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     sidebarSnackbar.showSnackbar(uiContext.getString(R.string.sidebar_selection_error))
                 }
+            }
+            SidebarChatAction.COMBINE -> scope.launch {
+                batchBusy = true
+                try {
+                    val mergedId = container.sessions.mergeSessions(selectedIds.toList())
+                    selectedChatIds = emptyList()
+                    openChat(mergedId)
+                } catch (e: Exception) {
+                    batchBusy = false
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    sidebarSnackbar.showSnackbar(uiContext.getString(R.string.sidebar_selection_error))
+                }
+                batchBusy = false
             }
             else -> Unit
         }
@@ -717,7 +732,7 @@ fun AppNav(container: AppContainer) {
                         scope.launch { container.settings.setLastActiveSessionId(null) }
                         openChat(null, kind = vm.state.value.conversation.kind)
                     },
-                    onOpenTerminal = { nav.navigate("terminal?session=${encode(vm.state.value.sessionId.orEmpty())}") },
+
                     onOpenFiles = { nav.navigate("files?session=${encode(vm.state.value.sessionId.orEmpty())}") },
                     onOpenSubagent = { callId ->
                         vm.state.value.sessionId?.let { sid ->
@@ -768,7 +783,7 @@ fun AppNav(container: AppContainer) {
                         scope.launch { container.settings.setLastActiveSessionId(null) }
                         openChat(null, kind = vm.state.value.conversation.kind)
                     },
-                    onOpenTerminal = { nav.navigate("terminal?session=${encode(vm.state.value.sessionId.orEmpty())}") },
+
                     onOpenFiles = { nav.navigate("files?session=${encode(vm.state.value.sessionId.orEmpty())}") },
                     onOpenSubagent = { callId ->
                         vm.state.value.sessionId?.let { sid ->
@@ -818,7 +833,7 @@ fun AppNav(container: AppContainer) {
                     onOpenFileAtLine = { path, line ->
                         nav.navigate("viewer/${encode(path)}?line=${line ?: 0}&session=${encode(filesSessionId.orEmpty())}&project=${encode(filesProjectId.orEmpty())}")
                     },
-                    onOpenTerminal = { nav.navigate("terminal?session=${encode(filesSessionId.orEmpty())}&project=${encode(filesProjectId.orEmpty())}") },
+
                     onOpenChanges = filesSessionId?.let { sid ->
                         { nav.navigate("changes/${encode(sid)}") }
                     },
@@ -855,7 +870,7 @@ fun AppNav(container: AppContainer) {
                     container = container,
                     path = path,
                     requestId = entry.id,
-                    onOpenTerminal = { nav.navigate("terminal?session=${encode(sessionArg)}&project=${encode(entry.arguments?.getString("project").orEmpty())}") },
+
                     initialLine = line,
                     sessionId = sessionArg.takeIf { it.isNotBlank() },
                     projectId = entry.arguments?.getString("project")?.takeIf { it.isNotBlank() },
@@ -932,7 +947,7 @@ fun AppNav(container: AppContainer) {
                         nav.navigate("project/${encode(id)}/automation?taskId=${encode(taskId.orEmpty())}&create=$create")
                     }, onOpenSettings = { nav.navigate("settings") },
                     onOpenFiles = { nav.navigate("files?project=${encode(id)}") },
-                    onOpenTerminal = { nav.navigate("terminal?project=${encode(id)}") },
+
                     onOpenBuildTest = { nav.navigate("build-test?project=${encode(id)}") },
                     onSendPrompt = { openProjectChat(id, it) },
                     onProjectDeleted = {
@@ -966,7 +981,7 @@ fun AppNav(container: AppContainer) {
                     onOpenFile = { path, line ->
                         nav.navigate("viewer/${encode(path)}?line=$line&session=${encode(buildSessionId.orEmpty())}&project=${encode(buildProjectId.orEmpty())}")
                     },
-                    onOpenTerminal = { nav.navigate("terminal?session=${encode(buildSessionId.orEmpty())}&project=${encode(buildProjectId.orEmpty())}") },
+
                     onFixWithAgent = { prompt ->
                         if (!creatingProjectChat) scope.launch {
                             creatingProjectChat = true

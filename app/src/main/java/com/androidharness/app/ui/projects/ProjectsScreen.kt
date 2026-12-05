@@ -145,7 +145,6 @@ fun ProjectScreen(
     onAutomation: (String?, Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFiles: () -> Unit,
-    onOpenTerminal: () -> Unit,
     onOpenBuildTest: () -> Unit,
     onSendPrompt: (String) -> Unit,
     onProjectDeleted: () -> Unit = onBack,
@@ -271,9 +270,6 @@ fun ProjectScreen(
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = onOpenFiles, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                             Icon(Icons.Outlined.FolderOpen, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(uiContext.getString(R.string.ui_files))
-                        }
-                        FilledTonalButton(onClick = onOpenTerminal, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                            Icon(Icons.Outlined.Terminal, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(uiContext.getString(R.string.ui_terminal))
                         }
                     }
                 }

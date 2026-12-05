@@ -206,8 +206,7 @@ class DeviceAccessDeviceTest {
                 }
                 assertEquals("0", tool.output.trim())
                 assertEquals("Shizuku", tool.execution.single().label)
-                val terminal = com.androidharness.app.data.TerminalManager(context, env, manager,
-                    (context.applicationContext as HarnessApp).container.runManager, ShellTierRouter(context, manager, env, access))
+                val terminal = com.androidharness.app.data.TermuxTerminalManager(context, context.cacheDir)
                 try {
                     terminal.send("id -u", com.androidharness.app.workspace.FileFs(context.cacheDir))
                     val terminalResult = withTimeout(15_000) { terminal.state.first { !it.busy && it.lastCommand == "id -u" && it.backendLabel == "Shizuku" } }

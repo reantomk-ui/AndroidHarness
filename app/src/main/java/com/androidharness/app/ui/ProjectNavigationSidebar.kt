@@ -69,7 +69,7 @@ import com.androidharness.app.ui.common.Checkbox
 import com.androidharness.app.ui.common.TextButton
 
 internal enum class SidebarProjectAction { OPEN, RENAME, PIN, ARCHIVE, DELETE }
-internal enum class SidebarChatAction { SELECT, RENAME, PIN, ARCHIVE, DETAILS, DELETE }
+internal enum class SidebarChatAction { SELECT, RENAME, PIN, ARCHIVE, DETAILS, DELETE, COMBINE }
 internal enum class SidebarActivity { WORKING, NEEDS_YOU }
 
 internal fun sidebarActivity(running: Boolean, pendingPlan: String?, live: RunManager.LiveRunState? = null): SidebarActivity? = when {

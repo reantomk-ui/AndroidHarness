@@ -61,8 +61,12 @@ class SubagentRuns(
     private val onFinished: suspend (SubagentRun) -> Unit = {},
     private val acquireKeepalive: () -> Unit = {},
     private val releaseKeepalive: () -> Unit = {},
-    parallelism: Int = 2,
+    parallelism: Int = Runtime.getRuntime().availableProcessors().coerceIn(2, 6),
 ) {
+    companion object {
+        /** Hard cap on registered agents across ALL chats (queued + running + recent finished). */
+        const val MAX_AGENTS = 100
+    }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val mutex = Mutex()
     private val slots = Semaphore(parallelism)
@@ -114,10 +118,17 @@ class SubagentRuns(
         ready.await()
         withContext(Dispatchers.IO) { mutex.withLock {
             check(values.value.none { it.sessionId == run.sessionId && it.id == run.id }) { "This subagent already exists." }
-            // Retain every live task and recent history without accumulating unbounded previews.
-            val keep = values.value.filter { it.sessionId != run.sessionId || it.status.active } +
-                values.value.filter { it.sessionId == run.sessionId && !it.status.active }.takeLast(39)
-            val next = keep + run
+            // Cross-chat swarm cap: at most MAX_AGENTS (100) registered across every chat.
+            // Active agents are never evicted; oldest finished history is trimmed first.
+            // Concurrency is separately gated by the parallelism semaphore, so the
+            // queue can hold 100 without overloading CPU/RAM (rest wait as QUEUED).
+            val activeCount = values.value.count { it.status.active }
+            check(activeCount < MAX_AGENTS) { "Agent swarm is full ($MAX_AGENTS agents). Wait for some agents to finish." }
+            val finishedKeep = values.value.filter { !it.status.active }
+                .takeLast((MAX_AGENTS - activeCount - 1).coerceAtLeast(0))
+            val keepKeys = (values.value.filter { it.status.active } + finishedKeep)
+                .map { key(it.sessionId, it.id) }.toSet()
+            val next = values.value.filter { key(it.sessionId, it.id) in keepKeys } + run
             save(next)
             values.value = next
         } }
@@ -215,6 +226,12 @@ class SubagentRuns(
         }
 
     suspend fun list(sessionId: String): List<SubagentRun> { ready.await(); return values.value.filter { it.sessionId == sessionId } }
+
+    /** Every agent in every chat — the shared swarm board agents coordinate through. */
+    suspend fun listAll(): List<SubagentRun> { ready.await(); return values.value }
+
+    /** Instant snapshot without awaiting load (for UI/tool sync reads). */
+    fun allRunsSnapshot(): List<SubagentRun> = values.value
 
     suspend fun waitFor(sessionId: String, id: String, timeoutMs: Long): SubagentRun? {
         ready.await()

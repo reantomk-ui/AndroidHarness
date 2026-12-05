@@ -211,13 +211,6 @@ internal enum class SettingsPage(
         R.string.settings_group_device_privacy,
         "storage cleanup disk space cache packages downloads build outputs",
     ),
-    ENVIRONMENT(
-        R.string.settings_page_environment_title,
-        R.string.settings_page_environment_desc,
-        R.string.settings_group_coding,
-        "shizuku shevery dhizuku device owner shell packages environment wireless adb wifi pairing debugging developer options notification",
-        onHome = false,
-    ),
     PROVIDER_DEBUG(
         R.string.settings_page_provider_debug_title,
         R.string.settings_page_provider_debug_desc,

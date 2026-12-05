@@ -104,6 +104,7 @@ class ToolRegistry(private val tools: List<Tool>) {
             appSettings: com.androidharness.app.data.SettingsRepository? = null,
             automations: AutomationToolHost? = null,
             plugins: com.androidharness.app.plugins.PluginManager? = null,
+            providerRepository: com.androidharness.app.data.ProviderRepository? = null,
         ): ToolRegistry {
             val baseTools = mutableListOf<Tool>(
                 ListDirTool(),
@@ -212,6 +213,10 @@ class ToolRegistry(private val tools: List<Tool>) {
                         BrowserOpenExternalTool(browserController),
                     )
                 )
+            }
+            if (providerRepository != null) {
+                baseTools.add(SelfConfigureTool(providerRepository, httpClient))
+                baseTools.add(ParallelAITool(providerRepository, httpClient))
             }
             return ToolRegistry(baseTools)
         }

@@ -26,7 +26,7 @@ object ReasoningDefaults {
             else -> "$managed ? {\"reasoning\": {\"enabled\": true}} : {\"reasoning\": {\"effort\": $disabled ? \"none\" : reasoningLevel}}"
         }
         return when (config.type) {
-            ProviderType.OPENAI_COMPAT -> {
+            ProviderType.OPENAI_COMPAT, ProviderType.GOOGLE_AI_MODE ->
                 val toggle = spec.toggleField
                 if (toggle != null) {
                     val key = JsonPrimitive(toggle).toString()

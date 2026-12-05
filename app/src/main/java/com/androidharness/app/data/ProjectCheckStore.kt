@@ -19,7 +19,7 @@ enum class ProjectCheckStatus { RUNNING, PASSED, FAILED, INTERRUPTED }
 data class ProjectCheckResult(val name: String, val status: ProjectCheckStatus, val updatedAt: Long)
 
 /** Records named Build & Test checks even when their screen has been closed. */
-class ProjectCheckStore(context: Context, private val terminal: TerminalManager) {
+class ProjectCheckStore(context: Context, private val terminal: TermuxTerminalManager) {
     private val prefs = context.getSharedPreferences("project_checks", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()

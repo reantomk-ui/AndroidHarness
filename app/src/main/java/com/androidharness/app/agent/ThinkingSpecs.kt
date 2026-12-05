@@ -168,6 +168,7 @@ object ThinkingSpecs {
                     else -> spec
                 }
             }
+            ProviderType.GOOGLE_AI_MODE -> automatic
         }
     }
 

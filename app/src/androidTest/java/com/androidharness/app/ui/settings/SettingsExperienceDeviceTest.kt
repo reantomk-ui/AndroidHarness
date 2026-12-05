@@ -46,17 +46,16 @@ class SettingsExperienceDeviceTest {
             click(c.appContext.getString(com.androidharness.app.R.string.settings_start_code_last))
             assertEquals(CodeStartMode.LAST_CODE, settings.value.codeStart)
             click(c.appContext.getString(SettingsPage.AGENT.title)); assertEquals(SettingsPage.AGENT, opened)
-            click(c.appContext.getString(SettingsPage.ENVIRONMENT.title)); assertEquals(SettingsPage.ENVIRONMENT, opened)
         }
     }
 
-    @Test fun terminalSettingsHideAdvancedControlsAndHelpUntilOpened() {
-        c.pendingSettingsScroll.value = "coding"
+    @Test fun troubleshootingSettingsShowAdvancedControlsAndHelp() {
+        c.pendingSettingsScroll.value = "troubleshooting"
         ActivityScenario.launch(ChatListTestActivity::class.java).use { scenario ->
             scenario.onActivity { host -> host.setContent { HarnessTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
                 SettingsScreen(c, {})
             } } }
-            click(c.appContext.getString(SettingsPage.ENVIRONMENT.title))
+            click(c.appContext.getString(com.androidharness.app.R.string.settings_troubleshooting_open_terminal))
             await("Connections"); screenshot("terminal-connections-dark")
             assertNull(find("Access mode"))
             assertNull(find(c.appContext.getString(com.androidharness.app.R.string.wireless_adb_explain_steps)))

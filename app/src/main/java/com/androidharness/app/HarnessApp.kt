@@ -239,7 +239,7 @@ class AppContainer(val appContext: Context) {
 
     val todoStore = TodoStore()
     val repoMap = com.androidharness.app.repomap.RepoMapCache()
-    private val fetchClient = OkHttpClient()
+    internal val fetchClient = OkHttpClient()
     val linuxEnv =
         com.androidharness.app.data.env.LinuxEnvironmentManager(appContext) { keys.githubToken() }
     val wirelessAdb = com.androidharness.app.data.env.adb.WirelessAdbManager(appContext)
@@ -374,6 +374,7 @@ class AppContainer(val appContext: Context) {
             },
             manager = { automation },
         ),
+        providerRepository = providers,
     )
     val mcp = com.androidharness.app.tools.mcp.McpManager(appContext, linuxEnv, keys, codeGraph, configuration)
     val github = com.androidharness.app.github.GitHubAuth(BuildConfig.GITHUB_CLIENT_ID,
@@ -472,8 +473,7 @@ class AppContainer(val appContext: Context) {
     val clockAlarms = com.androidharness.app.reminders.ClockAlarms(appContext)
     val projectDeletion = com.androidharness.app.workspace.ProjectDeletion(this)
     internal var telegram = com.androidharness.app.telegram.TelegramManager(this)
-    val interactiveTerminal = com.androidharness.app.terminal.InteractiveTerminalManager(linuxEnv, runManager)
-    val terminal = com.androidharness.app.data.TerminalManager(appContext, linuxEnv, shizuku, runManager, shellRouter, interactiveTerminal)
+    val terminal = com.androidharness.app.data.TermuxTerminalManager(appContext, linuxEnv.shellFallbackRoot)
     val storage = com.androidharness.app.data.storage.StorageManager(this)
     val projectChecks = com.androidharness.app.data.ProjectCheckStore(appContext, terminal)
 
@@ -488,6 +488,11 @@ class AppContainer(val appContext: Context) {
     suspend fun refreshGitHubAuth() = linuxEnv.refreshGitHub(shizuku, strict = true)
 
     init {
+        // Set up full Termux environment on app startup (downloads bootstrap if needed)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { terminal.setup() }
+        }
+
         runtimePolicy.start(onBackgroundDisabled = {
             runManager.stopIfBackgroundDisabled()
             if (!runtimePolicy.canRun()) {

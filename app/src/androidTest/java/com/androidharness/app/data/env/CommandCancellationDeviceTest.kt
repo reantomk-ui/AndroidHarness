@@ -5,7 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.androidharness.app.HarnessApp
 import com.androidharness.app.agent.*
 import com.androidharness.app.core.*
-import com.androidharness.app.data.TerminalManager
+import com.androidharness.app.data.TermuxTerminalManager
 import com.androidharness.app.llm.*
 import com.androidharness.app.tools.*
 import com.androidharness.app.workspace.FileFs
@@ -129,7 +129,7 @@ class CommandCancellationDeviceTest {
         val access = DeviceAccessManager(c.appContext, c.shizuku, c.linuxEnv)
         val mode = access.store.preferences.first().mode
         val router = if (routed) ShellTierRouter(c.appContext, c.shizuku, c.linuxEnv, access) else null
-        val terminal = TerminalManager(c.appContext, c.linuxEnv, c.shizuku, c.runManager, router)
+        val terminal = TermuxTerminalManager(c.appContext, c.appContext.cacheDir)
         try {
             if (routed) access.store.setMode(AccessMode.NORMAL)
             terminal.send(command, FileFs(root))

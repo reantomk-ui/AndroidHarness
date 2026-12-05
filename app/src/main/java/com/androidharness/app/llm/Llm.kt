@@ -27,6 +27,7 @@ enum class ProviderType(val label: String, val defaultBaseUrl: String) {
     OPENAI_RESPONSES("OpenAI Responses", "https://api.openai.com/v1"),
     ANTHROPIC("Anthropic", "https://api.anthropic.com"),
     GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta"),
+    GOOGLE_AI_MODE("Google AI Mode", "https://api.openai.com/v1"),
 }
 
 /**
@@ -45,6 +46,7 @@ val ProviderType.endpointPath: String
         ProviderType.OPENAI_RESPONSES -> "/v1/responses"
         ProviderType.ANTHROPIC -> "/v1/messages"
         ProviderType.GEMINI -> ":streamGenerateContent"
+        ProviderType.GOOGLE_AI_MODE -> "/chat/completions"
     }
 
 @Serializable
@@ -208,7 +210,7 @@ interface LlmProvider {
 object ProviderFactory {
     val json: Json = Json { ignoreUnknownKeys = true }
 
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().vpnFriendly()
         // Network interceptor, not application interceptor: only here does the
         // request already carry Host, Content-Length, Content-Type, User-Agent and
         // Accept-Encoding, which is exactly where compatibility bugs live.
@@ -235,6 +237,7 @@ object ProviderFactory {
         ProviderType.OPENAI_RESPONSES -> OpenAiResponsesProvider(client, json)
         ProviderType.ANTHROPIC -> AnthropicProvider(client, json)
         ProviderType.GEMINI -> GeminiProvider(client, json)
+        ProviderType.GOOGLE_AI_MODE -> OpenAiCompatProvider(client, json)
     }
 
     /**

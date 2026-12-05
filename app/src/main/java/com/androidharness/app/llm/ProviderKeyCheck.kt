@@ -71,14 +71,13 @@ object ProviderKeyCheck {
         val authed = apiKey.isNotBlank() && apiKey != OpenAiCompatProvider.LOCAL_KEY
         val builder = Request.Builder()
         val (url, body) = when (config.type) {
-            ProviderType.OPENAI_COMPAT -> {
-                if (authed) builder.header("Authorization", "Bearer $apiKey")
+            ProviderType.OPENAI_COMPAT, ProviderType.GOOGLE_AI_MODE -> {
+                if (authed) builder.header("Authorization", "$apiKey")
                 "$base/chat/completions" to buildJsonObject {
                     put("model", config.model)
                     put(if (OpenAiCompatProvider.usesMaxCompletionTokens(config.baseUrl, config.model))
                         "max_completion_tokens" else "max_tokens", MAX_OUTPUT_TOKENS)
                     putJsonArray("messages") { add(userMessage()) }
-                }
             }
             ProviderType.OPENAI_RESPONSES -> {
                 if (authed) builder.header("Authorization", "Bearer $apiKey")

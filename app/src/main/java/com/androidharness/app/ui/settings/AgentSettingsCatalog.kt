@@ -451,8 +451,8 @@ internal object AgentSettingsCatalog {
                 read = { (id !in it.disabledSearchProviders).toString() },
                 write = { r, v -> r.setSearchProviderEnabled(id, bool(v)) })
         }.toTypedArray(),
-        // Terminal and device
-        AgentSetting("storage_cards", R.string.settings_storage_cards_title, SettingsPage.ENVIRONMENT, SettingKind.Toggle,
+        // Device
+        AgentSetting("storage_cards", R.string.settings_storage_cards_title, SettingsPage.STORAGE, SettingKind.Toggle,
             "Let the agent show a card with buttons to Android's storage pages when a task needs file access. It never grants anything itself.",
             R.string.settings_anchor_shared_storage, "storage access files permission card all files",
             read = { it.storageAccessCards.toString() }, write = { r, v -> r.setStorageAccessCards(bool(v)) }),

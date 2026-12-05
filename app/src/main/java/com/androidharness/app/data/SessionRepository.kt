@@ -1007,4 +1007,69 @@ class SessionRepository(
         id = id,
         createdAt = createdAt,
     )
+
+    /** Merge multiple sessions into one new session, preserving message order by createdAt. */
+    suspend fun mergeSessions(sessionIds: List<String>): String {
+        val targets = sessionIds.toSet().mapNotNull { db.dao().session(it) }
+        require(targets.size >= 2) { "Need at least 2 sessions to combine" }
+
+        val first = targets.first()
+        val now = System.currentTimeMillis()
+        val mergedTitle = "Combined · ${targets.map { it.title }.distinct().take(3).joinToString(" + ")}${if (targets.size > 3) " + ..." else ""}"
+
+        val newId = UUID.randomUUID().toString()
+
+        db.withTransaction {
+            db.dao().insertSession(SessionEntity(
+                id = newId,
+                title = mergedTitle,
+                createdAt = now,
+                updatedAt = now,
+                projectId = first.projectId,
+                totalInputTokens = targets.sumOf { it.totalInputTokens },
+                totalOutputTokens = targets.sumOf { it.totalOutputTokens },
+                totalCachedTokens = targets.sumOf { it.totalCachedTokens },
+                totalCacheWriteTokens = targets.sumOf { it.totalCacheWriteTokens },
+                requestCount = targets.sumOf { it.requestCount },
+                lastInputTokens = targets.maxOfOrNull { it.lastInputTokens } ?: 0,
+                conversationJson = first.conversationJson,
+                modelSelectionJson = first.modelSelectionJson,
+                workProjectId = first.workProjectId,
+            ))
+
+            // Collect all messages from all sessions, ordered by createdAt then rowid
+            val allMessages = targets.flatMap { session ->
+                db.dao().messages(session.id).map { it to session.id }
+            }
+            val ordered = allMessages.sortedBy { (m, _) -> m.createdAt }
+            var offset = 0L
+            for ((msg, sourceSid) in ordered) {
+                offset++
+                db.dao().insertMessage(MessageEntity(
+                    id = UUID.randomUUID().toString(),
+                    sessionId = newId,
+                    role = msg.role,
+                    text = msg.text,
+                    toolCallsJson = msg.toolCallsJson,
+                    toolCallId = msg.toolCallId,
+                    toolName = msg.toolName,
+                    isError = msg.isError,
+                    thinking = msg.thinking,
+                    thinkingMs = msg.thinkingMs,
+                    outputTokens = msg.outputTokens,
+                    generationMs = msg.generationMs,
+                    firstTokenMs = msg.firstTokenMs,
+                    streamMs = msg.streamMs,
+                    imagesJson = msg.imagesJson,
+                    turnId = msg.turnId,
+                    createdAt = msg.createdAt,
+                ))
+            }
+        }
+
+        // Remove the source sessions
+        deleteSessions(targets)
+
+        return newId
+    }
 }

@@ -9,7 +9,7 @@ import com.androidharness.app.skills.buildSlashSkillMessage
 object SlashCommands {
 
     enum class Kind {
-        CLEAR, COMPACT, AUTO_COMPACT, COST, CONTEXT, DOCTOR, INIT, SKILLS, SKILL, SNIPPET, UNKNOWN, PLAIN, PLAN, ENV, BTW, REVIEW, GOAL,
+        CLEAR, COMPACT, AUTO_COMPACT, COST, CONTEXT, DOCTOR, INIT, SKILLS, SKILL, SNIPPET, UNKNOWN, PLAIN, PLAN, ENV, BTW, REVIEW, GOAL, PARALLEL,
     }
 
     enum class Dispatch { START, QUEUE }
@@ -161,6 +161,9 @@ object SlashCommands {
         }
         if (command == GOAL_COMMAND && "goal" !in skillNames && snippetBodies.keys.none { it.equals("goal", ignoreCase = true) }) {
             return Result(Kind.GOAL, goalArgument = argument.trim())
+        }
+        if (command == "/parallel" && "parallel" !in skillNames && snippetBodies.keys.none { it.equals("parallel", ignoreCase = true) }) {
+            return Result(Kind.PARALLEL, agentText = argument.trim().ifEmpty { null })
         }
         return when (command) {
             "/clear" -> Result(Kind.CLEAR)

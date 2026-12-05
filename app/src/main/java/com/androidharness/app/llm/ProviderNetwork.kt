@@ -2,9 +2,33 @@ package com.androidharness.app.llm
 
 import okhttp3.Authenticator
 import okhttp3.Credentials
+import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+
+/**
+ * VPN-friendly DNS: try IPv4 addresses first.
+ * Many VPNs are IPv4-only while system DNS returns IPv6 first, causing
+ * 30s connect timeouts ("models don't reply with VPN").
+ * Stable sort keeps original order within each family.
+ */
+object VpnFriendlyDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> =
+        Dns.SYSTEM.lookup(hostname).sortedBy { if (it is Inet4Address) 0 else 1 }
+}
+
+/**
+ * Makes a builder survive VPN switches: IPv4-first DNS, HTTP/1.1 (avoids
+ * HTTP/2 coalescing issues on many VPNs/gateways), retry on connection failure.
+ */
+fun OkHttpClient.Builder.vpnFriendly(): OkHttpClient.Builder =
+    dns(VpnFriendlyDns)
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .retryOnConnectionFailure(true)
 
 /** Provider traffic only. A failed proxy never silently falls back to a direct connection. */
 object ProviderNetwork {

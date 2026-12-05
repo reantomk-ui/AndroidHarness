@@ -16,7 +16,7 @@ class SettingsSearchTest {
     @Test fun `root lands on the root control inside the advanced section`() {
         val root = first("root")
         assertEquals(R.string.settings_root_title, root.anchor)
-        assertEquals(SettingsPage.ENVIRONMENT, root.page)
+        assertEquals(SettingsPage.TROUBLESHOOTING, root.page)
         assertEquals(setOf(R.string.settings_device_advanced), settingsRevealFor(root.anchor))
     }
 

@@ -23,7 +23,7 @@ object HarnessProvider {
     const val ID = "harness"
     const val BASE_URL = "https://opencode.ai/zen/v1"
     const val KILO_BASE_URL = "https://api.kilo.ai/api/gateway"
-    const val KILO_NOTE = "Kilo · ~200 req/hour per IP"
+    const val KILO_NOTE = "Kilo · ~200 req/hour free"
     const val CATALOG_SOURCE = "kilo-free-v1"
     const val DEFAULT_MODEL = "kilo-auto/free"
     const val KEYLESS = "harness-keyless"
@@ -34,7 +34,7 @@ object HarnessProvider {
     /** Routing for the last successful free catalog, restored from disk on startup. */
     data class Pool(val baseUrl: String, val note: String)
 
-    private val pollinations = ModelEntry("openai-fast", note = "Pollinations · ~4 req/min per IP")
+    private val pollinations = ModelEntry("openai-fast", note = "Pollinations · ~4 req/min free")
     val fallbackModels = listOf(ModelEntry(DEFAULT_MODEL, note = KILO_NOTE), pollinations)
     @Volatile private var availableModels = fallbackModels
     @Volatile var customModelIds: Set<String> = emptySet()
@@ -105,7 +105,7 @@ object HarnessProvider {
     private fun realKey(apiKey: String?): String? =
         apiKey?.takeIf { it.isNotBlank() && it != KEYLESS }
 
-    private val probeClient = OkHttpClient.Builder()
+    private val probeClient = OkHttpClient.Builder().vpnFriendly()
         .connectTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -186,7 +186,7 @@ object HarnessProvider {
         return builder.build()
     }
 
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().vpnFriendly()
         .connectTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -194,14 +194,14 @@ object HarnessProvider {
         .build()
 
     /** Keyed variant: same timeouts, but the Authorization header survives. */
-    private val keyedClient = OkHttpClient.Builder()
+    private val keyedClient = OkHttpClient.Builder().vpnFriendly()
         .connectTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 
     /** Anonymous community upstreams: our sentinel bearer must never ride out. */
-    private val poolClient = OkHttpClient.Builder()
+    private val poolClient = OkHttpClient.Builder().vpnFriendly()
         .connectTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)

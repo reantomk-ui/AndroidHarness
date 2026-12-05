@@ -187,7 +187,7 @@ internal fun TroubleshootingSection(container: AppContainer, onOpen: (SettingsPa
         DiagnosticState.ISSUE -> uiContext.getString(R.string.ui_installation_needs_attention_open_terminal_settings_to)
         DiagnosticState.CHECKING -> uiContext.getString(R.string.ui_installation_is_in_progress)
         else -> uiContext.getString(R.string.ui_install_linux_tools_to_run_local_commands)
-    }) { TextButton(onClick = { onOpen(SettingsPage.ENVIRONMENT) }) { Text(stringResource(R.string.settings_troubleshooting_open_terminal)) } }
+    }) { TextButton(onClick = { onOpen(SettingsPage.TROUBLESHOOTING) }) { Text(stringResource(R.string.settings_troubleshooting_open_terminal)) } }
     DiagnosticCard(uiContext.getString(R.string.ui_shizuku_optional), shizukuState, when {
         service == UserServiceState.COMPAT_READY -> uiContext.getString(R.string.ui_permission_granted_commands_are_ready_in_compatibility)
         shizukuState == DiagnosticState.READY -> uiContext.getString(R.string.ui_permission_granted_and_command_service_ready)
@@ -198,7 +198,7 @@ internal fun TroubleshootingSection(container: AppContainer, onOpen: (SettingsPa
         else -> uiContext.getString(R.string.ui_start_shizuku_to_use_commands_with_system)
     }, extraDetails = { ShizukuFailureDetails(connectionFailure, container.shizuku::connectionReport,
         container.shizuku::startupReport, recovered = service == UserServiceState.COMPAT_READY) }) {
-        TextButton(onClick = { onOpen(SettingsPage.ENVIRONMENT) }) { Text(stringResource(R.string.settings_troubleshooting_open_shizuku)) }
+        TextButton(onClick = { onOpen(SettingsPage.TROUBLESHOOTING) }) { Text(stringResource(R.string.settings_troubleshooting_open_shizuku)) }
     }
     DiagnosticCard(uiContext.getString(R.string.ui_ssh_workspaces_optional), sshState, when (sshState) {
         DiagnosticState.READY -> uiContext.getString(R.string.ui_connection_s_active_check_a_folder_separately, (ssh.values.count { it.connected }).toString())

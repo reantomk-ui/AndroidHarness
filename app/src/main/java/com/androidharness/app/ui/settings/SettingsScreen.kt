@@ -448,7 +448,7 @@ private fun SettingsScreenContent(
                             .then(if (page == SettingsPage.LEARN) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 16.dp)),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        if (page != SettingsPage.LEARN && page != SettingsPage.LOCAL_MODELS && page != SettingsPage.CONFIGURATION && page != SettingsPage.PLUGINS && page != SettingsPage.AGENT && page != SettingsPage.TELEGRAM && page != SettingsPage.STORAGE && page != SettingsPage.ENVIRONMENT) SettingsPageIntro(page)
+                        if (page != SettingsPage.LEARN && page != SettingsPage.LOCAL_MODELS && page != SettingsPage.CONFIGURATION && page != SettingsPage.PLUGINS && page != SettingsPage.AGENT && page != SettingsPage.TELEGRAM && page != SettingsPage.STORAGE) SettingsPageIntro(page)
                     when (page) {
                         SettingsPage.LEARN -> learnState.SaveableStateProvider("guide") { com.androidharness.app.ui.learn.LearnSection(
                             lessonId = learnLessonId, query = learnQuery, category = learnCategory, savedOnly = learnSavedOnly,
@@ -586,7 +586,6 @@ private fun SettingsScreenContent(
                         }
                         SettingsPage.BACKGROUND -> BackgroundSettingsSection(container, settings)
                         SettingsPage.STORAGE -> StorageSection(container)
-                        SettingsPage.ENVIRONMENT -> TerminalSection(container, envState, shizukuState, serviceState)
                         SettingsPage.TROUBLESHOOTING -> TroubleshootingSection(container, ::openPage)
                         SettingsPage.PROVIDER_DEBUG -> ProviderDebugSection(container)
                         SettingsPage.BACKUP -> {
@@ -747,103 +746,7 @@ private fun WorkspaceSection(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Terminal & environment
-// ---------------------------------------------------------------------------
 
-@Composable
-private fun TerminalSection(
-    container: AppContainer,
-    envState: com.androidharness.app.data.env.EnvState,
-    shizukuState: ShizukuState,
-    serviceState: UserServiceState,
-) {
-    val uiContext = androidx.compose.ui.platform.LocalContext.current
-    val storageAccess = rememberStorageAccess()
-    val allFiles = storageAccess.granted
-    val connectionFailure by container.shizuku.connectionFailure.collectAsStateWithLifecycle()
-    val shellProvider by container.shizuku.provider.collectAsStateWithLifecycle()
-    val wirelessState by container.wirelessAdb.state.collectAsStateWithLifecycle()
-
-
-    // What the shell can reach right now.
-    val appShellOk = envState is com.androidharness.app.data.env.EnvState.Ready
-    val storageText = if (allFiles) uiContext.getString(R.string.ui_granted) else uiContext.getString(R.string.ui_needs_grant)
-    val systemText = if (wirelessState is WirelessAdbManager.State.Connected && container.shizuku.wirelessTransportActive) uiContext.getString(R.string.wireless_adb_section_title) else when (shizukuState) {
-        ShizukuState.GRANTED -> when (serviceState) {
-            UserServiceState.BOUND_READY -> container.shizuku.transportLabel
-            UserServiceState.COMPAT_READY -> uiContext.getString(R.string.ui_compatibility)
-            UserServiceState.BINDING -> uiContext.getString(R.string.ui_connecting)
-            UserServiceState.BIND_FAILED -> uiContext.getString(R.string.ui_connection_failed)
-            UserServiceState.NOT_BOUND -> uiContext.getString(R.string.ui_not_connected)
-        }
-        ShizukuState.RUNNING_NO_PERMISSION -> uiContext.getString(R.string.ui_needs_grant)
-        ShizukuState.NOT_RUNNING -> uiContext.getString(R.string.ui_start_shizuku)
-        ShizukuState.NOT_INSTALLED -> uiContext.getString(R.string.ui_not_installed)
-    }
-
-    SettingsPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Rounded.Terminal, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.settings_terminal_access), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                StatusText(if (container.shizuku.isServiceReady()) container.shizuku.transportLabel else stringResource(R.string.ui_ready), ok = true)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Text(stringResource(R.string.settings_anchor_shared_storage) + " · " + storageText,
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
-                }
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Text(stringResource(R.string.settings_search_linux_title) + " · " + stringResource(if (appShellOk) R.string.ui_installed else R.string.ui_not_installed),
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    }
-
-    SettingsGroupHeading(R.string.settings_device_connections)
-    WirelessAdbSection(container)
-    SettingsAnchor(R.string.settings_anchor_system_paths) {
-    SettingsDisclosure(Icons.Rounded.Shield, "Shizuku / Shery", systemText,
-        anchors = setOf(R.string.settings_anchor_system_paths)) {
-    ShizukuCard(
-        state = shizukuState,
-        serviceState = serviceState,
-        failure = connectionFailure,
-        connectionReport = container.shizuku::connectionReport,
-        startupReport = container.shizuku::startupReport,
-        onRefresh = { container.shizuku.refresh() },
-        onGrant = { container.shizuku.requestPermission() },
-        providerLabel = shellProvider?.label ?: stringResource(R.string.shell_access_providers),
-    )
-    }
-    }
-    SettingsAnchor(R.string.settings_anchor_shared_storage) {
-    SettingsDisclosure(Icons.Rounded.SdStorage, stringResource(R.string.settings_anchor_shared_storage), storageText,
-        anchors = setOf(R.string.settings_anchor_shared_storage)) {
-        val cardsOn by container.settings.settings.map { it.storageAccessCards }.collectAsStateWithLifecycle(initialValue = true)
-        val cardScope = rememberCoroutineScope()
-        StorageAccessCard(allFiles = allFiles, onGrant = storageAccess.request, cards = cardsOn,
-            onCards = { cardScope.launch { container.settings.setStorageAccessCards(it) } })
-    }
-    }
-    SettingsGroupHeading(R.string.settings_device_tools)
-    SettingsAnchor(R.string.settings_anchor_app_shell) {
-    SettingsDisclosure(Icons.Rounded.Terminal, stringResource(R.string.settings_search_linux_title),
-        stringResource(if (appShellOk) R.string.ui_installed else R.string.settings_linux_optional),
-        anchors = setOf(R.string.settings_anchor_app_shell),
-        forceExpanded = envState is com.androidharness.app.data.env.EnvState.Downloading || envState is com.androidharness.app.data.env.EnvState.Installing || envState is com.androidharness.app.data.env.EnvState.Preparing) {
-        LinuxEnvironmentCard(container = container, envState = envState)
-    }
-    }
-    SettingsAnchor(R.string.build_tools_card_title) { AndroidBuildToolsRow(container, appShellOk) }
-    SettingsDisclosure(Icons.Rounded.Shield, stringResource(R.string.settings_device_advanced), stringResource(R.string.settings_device_advanced_summary),
-        anchors = setOf(R.string.settings_root_title)) {
-        RootAccessSection(container)
-        DhizukuCard(container.dhizuku)
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Code intelligence

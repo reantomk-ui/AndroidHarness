@@ -30,6 +30,8 @@
     <string name="terminal_key_ins">Ins</string>
     <string name="terminal_key_del">Del</string>
     <string name="terminal_key_interrupt">Ctrl+C, interrupt</string>
+    <string name="terminal_subtitle_termux">Powered by Termux (github.com/termux/termux-app)</string>
+    <string name="sidebar_combine">Combine chats</string>
     <string name="terminal_key_up">Up arrow</string>
     <string name="terminal_key_down">Down arrow</string>
     <string name="terminal_key_left">Left arrow</string>

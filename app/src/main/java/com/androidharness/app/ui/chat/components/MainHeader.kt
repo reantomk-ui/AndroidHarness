@@ -105,7 +105,6 @@ internal fun MainHeader(
     canUndo: Boolean,
     onOpenDrawer: () -> Unit,
     onPickModel: () -> Unit,
-    onOpenTerminal: () -> Unit,
     onSetThinking: (ThinkingLevel) -> Unit,
     onSetPermission: (PermissionMode) -> Unit,
     onSetMode: (AgentMode) -> Unit,
@@ -324,12 +323,6 @@ internal fun MainHeader(
                                 onClick = { menu = false; onOpenContext() },
                             )
                             if (!conversation.isChat) {
-                                HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                                DropdownMenuItem(
-                                    text = { Text(uiContext.getString(R.string.ui_terminal)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Terminal, contentDescription = null) },
-                                    onClick = { menu = false; onOpenTerminal() },
-                                )
                                 DropdownMenuItem(
                                     text = { Text(uiContext.getString(R.string.ui_web_preview_localhost)) },
                                     leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
