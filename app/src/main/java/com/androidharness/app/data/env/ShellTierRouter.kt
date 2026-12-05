@@ -24,8 +24,8 @@ class ShellTierRouter(
     linuxEnv: LinuxEnvironmentManager,
     deviceAccess: DeviceAccessManager,
 ) {
-    fun run(command: String, cwd: java.io.File?, timeoutMs: Int, maxOutputBytes: Int): ToolResult =
-        ToolResult(true, "")
+    fun run(command: String, cwd: java.io.File?, timeoutMs: Int, maxOutputBytes: Int): ShellRunResult =
+        ShellRunResult()
 
     fun runWorkspace(command: String, fs: com.androidharness.app.workspace.WorkspaceFs, timeoutMs: Int, maxOutput: Int): ShellRunResult =
         ShellRunResult()

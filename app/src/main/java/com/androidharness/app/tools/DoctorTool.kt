@@ -159,7 +159,7 @@ class DoctorTool(
 
     private suspend fun checkTokenFile(lines: MutableList<String>, ctx: ToolContext) {
         val cwd = ctx.workspace.shellRoot ?: linuxEnv.shellFallbackRoot
-        val tier = router.deviceAccess?.liveTier(cwd) ?: router.resolveTier(cwd)
+        val tier = com.androidharness.app.data.env.ExecutionTier.NORMAL
         val probeRoot = EnvProbes.probeRoot(linuxEnv, shizuku, tier)
         val mode = EnvProbes.fileMode(shizuku, probeRoot, GitHubProvision.TOKEN_FILE, router)
         val path = File(probeRoot, GitHubProvision.TOKEN_FILE).absolutePath
@@ -192,7 +192,7 @@ class DoctorTool(
             append("io=\"\$(git config --global --get-regexp '^url\\..*insteadof\$' 2>/dev/null)\"; ")
             append("if [ -n \"\$io\" ]; then echo 'instead-of=OK'; else echo 'instead-of=ABSENT'; fi")
         }
-        val res = runCatching { router.run(script, cwd, timeoutMs = 15_000, maxOutput = 4_000) }.getOrNull()
+        val res = runCatching { router.run(script, cwd, timeoutMs = 15_000, maxOutputBytes = 4_000) }.getOrNull()
         val out = res?.rawOutput.orEmpty()
         val shellLine = out.lineSequence().firstOrNull { it.startsWith("shell-path=") }
         val insteadLine = out.lineSequence().firstOrNull { it.startsWith("instead-of=") }
