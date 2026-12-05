@@ -12,7 +12,6 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") {
             content {
                 includeGroup("com.github.topjohnwu.libsu")
-                includeGroup("com.github.termux")
             }
         }
     }

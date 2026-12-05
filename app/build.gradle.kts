@@ -264,7 +264,6 @@ dependencies {
     implementation("io.github.iamr0s:Dhizuku-API:2.6.0")
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
-    // Termux terminal libraries from github.com/termux/termux-app (via JitPack).
     // In-app code editor (gutter, undo/redo, search engine) for the file manager.
     implementation(libs.sora.editor)
 
