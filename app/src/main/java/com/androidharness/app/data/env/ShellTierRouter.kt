@@ -9,16 +9,17 @@ import com.androidharness.app.tools.ToolResult
  * All shell execution is disabled; commands return an empty/no-op result.
  */
 enum class ExecutionTier {
-    NORMAL, SHIZUKU, ROOT, APP, PRIVILEGED
+    NORMAL, SHIZUKU, ROOT, APP, APP_LINUX, PRIVILEGED
 }
 
 data class ShellRunResult(
     val exitCode: Int = 0,
+    val ok: Boolean = false,
     val rawStdout: String = "",
     val rawStderr: String = "",
     val rawOutput: String = "",
     val tier: ExecutionTier = ExecutionTier.NORMAL,
-    val note: String = "",
+    val note: String? = null,
 )
 
 class ShellTierRouter(

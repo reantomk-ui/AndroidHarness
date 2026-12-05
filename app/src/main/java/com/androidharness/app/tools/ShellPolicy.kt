@@ -10,7 +10,7 @@ object ShellPolicy {
 
     fun isShellTool(name: String): Boolean = false
     fun commandOf(argsJson: String): String? = null
-    fun denyReason(command: String, root: File?, projectFolders: List<String>? = null): String? = null
+    fun denyReason(command: String, root: File?, projectFolders: List<String>? = null, extra: List<String>? = null): String? = null
     fun grantKey(callName: String, command: String?): String = callName
     fun isGranted(callName: String, command: String?, allowed: Set<String>): Boolean = allowed.contains(callName)
 }
