@@ -66,7 +66,7 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           NAME="AndroidHarness-${STAMP}-${SHA}-debug.apk"
           mkdir dist && cp app/build/outputs/apk/debug/app-debug.apk "dist/${NAME}"
-          cp app/build/outputs/gpuRuntime/debug/*.gz dist/
+          cp app/build/outputs/gpuRuntime/debug/*.gz dist/ 2>/dev/null || true
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Publish matching optional GPU packages
