@@ -490,7 +490,7 @@ class AppContainer(val appContext: Context) {
     init {
         // Set up full Termux environment on app startup (downloads bootstrap if needed)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-            runCatching { terminal.setup() }
+            terminal.setup()
         }
 
         runtimePolicy.start(onBackgroundDisabled = {

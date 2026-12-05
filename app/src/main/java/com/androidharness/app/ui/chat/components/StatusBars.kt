@@ -133,7 +133,7 @@ internal fun toolLogoShape(call: com.androidharness.app.core.ToolCallData): Logo
         com.androidharness.app.agent.ToolActivityKind.READ, com.androidharness.app.agent.ToolActivityKind.MEMORY -> LogoShape.Eye
         com.androidharness.app.agent.ToolActivityKind.SEARCH -> LogoShape.Magnifier
         com.androidharness.app.agent.ToolActivityKind.WEB -> if (call.name == "web_search") LogoShape.Magnifier else LogoShape.Eye
-        com.androidharness.app.agent.ToolActivityKind.EDIT -> if (call.name == "pkg_install" || call.name == "android_sdk_install") LogoShape.Terminal else LogoShape.Pencil
+        com.androidharness.app.agent.ToolActivityKind.EDIT -> LogoShape.Pencil
         com.androidharness.app.agent.ToolActivityKind.COMMAND, com.androidharness.app.agent.ToolActivityKind.VERIFY -> LogoShape.Terminal
         com.androidharness.app.agent.ToolActivityKind.SUBAGENT -> LogoShape.Sparkles
         com.androidharness.app.agent.ToolActivityKind.QUESTION -> LogoShape.Monogram

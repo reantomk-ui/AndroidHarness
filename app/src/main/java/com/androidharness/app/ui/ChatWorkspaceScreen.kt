@@ -138,7 +138,6 @@ fun ChatWorkspaceScreen(
                         val action: (() -> Unit)? = when {
                             event.isCtrlPressed && !event.isAltPressed && event.key == Key.L -> ::focusInput
                             event.isCtrlPressed && event.isAltPressed && event.key == Key.F -> { { showTool("Files") } }
-                            event.isCtrlPressed && event.isAltPressed && event.key == Key.T -> { { showTool("Terminal") } }
                             event.isCtrlPressed && event.isAltPressed && event.key == Key.G -> ::openGitHub
                             event.key == Key.Escape && visible && githubProject == null -> { { guard.navigate(::closePanel) } }
                             else -> null
@@ -159,8 +158,7 @@ fun ChatWorkspaceScreen(
                     } else onOpenFile(path, atLine)
                 }, commands = listOf(
                     WorkspaceCommand(uiContext.getString(R.string.ui_open_files_925), uiContext.getString(R.string.ui_browse_this_workspace), Icons.Outlined.Folder) { workspaceTools = null; if(embedded) showTool("Files") else onOpenFiles() },
-                    WorkspaceCommand(uiContext.getString(R.string.ui_open_terminal), uiContext.getString(R.string.ui_terminal_for_this_workspace), Icons.Outlined.Terminal) { workspaceTools = null; if(embedded) showTool("Terminal") else {} },
-                    WorkspaceCommand(uiContext.getString(R.string.ui_open_settings), uiContext.getString(R.string.ui_app_preferences_and_connections), Icons.Outlined.Settings) { workspaceTools = null; guard.navigate(onOpenSettings) },
+                WorkspaceCommand(uiContext.getString(R.string.ui_open_settings), uiContext.getString(R.string.ui_app_preferences_and_connections), Icons.Outlined.Settings) { workspaceTools = null; guard.navigate(onOpenSettings) },
                 ))
         }
         // Labels only while the chat column still has room for the model and title beside them.
@@ -170,7 +168,6 @@ fun ChatWorkspaceScreen(
                 WorkspaceToolButton(uiContext.getString(R.string.ui_files), Icons.Outlined.Folder, visible && tool == "Files", toolLabels) { showTool("Files") }
                 WorkspaceToolButton(uiContext.getString(R.string.ui_changes), Icons.Outlined.Difference, visible && tool == "Changes", toolLabels,
                     enabled = chatState.sessionId != null) { showTool("Changes") }
-                WorkspaceToolButton(uiContext.getString(R.string.ui_terminal), Icons.Outlined.Terminal, visible && tool == "Terminal", toolLabels) { showTool("Terminal") }
                 WorkspaceAccessMode(chatState.permissionMode, viewModel::setPermissionMode, showLabel = toolLabels)
             }
         }

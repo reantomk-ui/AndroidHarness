@@ -77,11 +77,11 @@ internal object AndroidBuildToolchain {
     fun status(prefix: File, installed: Collection<String>, executionPrefix: String): String {
         val home = javaHome(prefix, executionPrefix)
         val dex = when {
-            "d8" !in installed -> "D8 not installed (pkg_search/pkg_install: d8)"
-            "d8" in brokenPackages(prefix, listOf("d8")) -> "D8 files missing or invalid; reinstall with pkg_install: d8"
+            "d8" !in installed -> "D8 not installed"
+            "d8" in brokenPackages(prefix, listOf("d8")) -> "D8 files missing or invalid; reinstall"
             else -> "D8 compiler files present at $executionPrefix/share/java/d8.jar"
         }
-        return "${home?.let { "Java home: $it" } ?: "Java not installed (pkg_search/pkg_install: openjdk-21)"}; $dex. " +
+        return "${home?.let { "Java home: $it" } ?: "Java not installed"}; $dex. " +
             "Run java -version and d8 --version to verify execution. Android SDK/platform and project build compatibility are not checked by Linux environment readiness."
     }
 }

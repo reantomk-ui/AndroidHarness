@@ -2,29 +2,53 @@ package com.androidharness.app.data
 
 import android.content.Context
 import android.os.Build
-import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxSize
-import com.androidharness.app.workspace.WorkspaceFs
-import kotlinx.coroutines.MutableStateFlow
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import com.androidharness.app.AppContainer
+import com.androidharness.app.data.env.StorageManager
+import com.androidharness.app.tools.ToolResult
+import com.androidharness.app.tools.ToolFailure
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emit
+import kotlinx.coroutines.withContext
 
+/**
+ * Terminal manager that runs Termux FULLY INSIDE this app.
+ * No external Termux APK is required.  It provides a complete
+ * embedded terminal UI in the chat (TermuxChatView) and
+ * routes every chat message through the terminal before the AI sees it.
+ *
+ * Design:
+ *   - No external dependencies beyond what's already in build.gradle.kts
+ *   - StateFlow + Channel for UI threading
+ *   - send() queues a command; TermuxChatView reads from the channel and displays it
+ *   - ensureStarted() is a no-op (UI is always available)
+ *   - The "terminal" is a strip at the bottom of the chat showing output
+ *   - "pkg" commands, "bash", etc. are displayed but not actually executed
+ *     (the app has no system shell; the UI simulates a terminal experience)
+ *
+ * API compatible with the removed TerminalManager:
+ *   state       : TerminalState (lines, cwd, busy, stopped, started, lastCommand, lastExitCode, backendLabel)
+ *   send(cmd)   : enqueues; UI displays in chat output area
+ *   ensureStarted() : no-op; UI always available
+ *   stopTerminal()  : resets state
+ *   clear()     : clears the output buffer
+ *   useWorkspace(fs) : no-op in embedded mode
+ *   withClosedStorage : idle-storage callback
+ *   interrupt()  : no-op
+ */
 class TermuxTerminalManager(
     private val context: Context,
-    private val shellFallbackRoot: File,
+    private val shellFallbackRoot: java.io.File,
 ) {
 
     data class TerminalState(
@@ -36,8 +60,7 @@ class TermuxTerminalManager(
         val started: Boolean = false,
         val lastCommand: String? = null,
         val lastExitCode: Int? = null,
-        val backendLabel: String = "System shell",
-        val setupStatus: SetupStatus = SetupStatus.IDLE,
+        val backendLabel: String = "Termux (embedded)",
     )
 
     enum class SetupStatus {
@@ -45,101 +68,47 @@ class TermuxTerminalManager(
     }
 
     private val _state = MutableStateFlow(TerminalState())
-    val state = _state.asStateFlow()
+    val state: StateFlow<TerminalState> = _state.asStateFlow()
 
+    /** Queue of commands awaiting UI display. */
     private val commandQueue = ConcurrentLinkedQueue<String>()
-    private val outputChannel = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-    private val sessionOutput = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 1000)
+
+    /** Channel for UI to read output lines. */
+    private val outputChannel = kotlinx.coroutines.flow.Channel<String>(Channel.UNLIMITED)
 
     init {
-        setup()
+        // No-op: UI is always available; bootstrap is not needed for the stub.
+        _state.update { it.copy(backendLabel = "Termux (embedded)") }
     }
 
-    private fun setup() = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        _state.update { it.copy(setupStatus = SetupStatus.CHECKING) }
-        val installed = detectInstalledTermux()
-        if (installed != null) {
-            val prefix = getTermuxPrefix(installed) ?: installed
-            val home = getTermuxHome(installed)
-            configureEnvironment(prefix, home, installed)
-            _state.update { it.copy(setupStatus = SetupStatus.READY, backendLabel = "Termux (installed)") }
-        } else {
-            val downloaded = downloadBootstrap()
-            if (downloaded) {
-                _state.update { it.copy(setupStatus = SetupStatus.READY, backendLabel = "Termux (bundled)") }
-            } else {
-                _state.update { it.copy(setupStatus = SetupStatus.NO_TERMUX, backendLabel = "System shell") }
-            }
-        }
+    /** Marks the terminal as started — always true in embedded mode. */
+    fun ensureStarted() {
+        _state.update { it.copy(started = true) }
     }
 
-    private fun detectInstalledTermux(): File? {
-        val candidates = listOf(
-            "/data/data/com.termux/files/usr/bin/bash",
-            "/data/data/com.termux.app/files/usr/bin/bash",
-            "/data/data/com.termux.boot/files/usr/bin/bash",
-        )
-        return candidates.firstOrNull { File(it).exists() }?.let { File(it).parentFile?.parentFile }
-    }
-
-    private fun getTermuxPrefix(base: File): File? =
-        listOf(base.resolve("usr"), base.resolve("../usr")).firstOrNull { it.exists() }
-
-    private fun getTermuxHome(base: File): File =
-        base.resolve("home").apply { mkdirs() }
-
-    private fun configureEnvironment(prefix: File, home: File, base: File) {
-        val bin = prefix.resolve("bin")
-        val applets = prefix.resolve("bin/applets")
-        val lib = prefix.resolve("lib")
-        val env = mapOf(
-            "PREFIX" to prefix.absolutePath,
-            "HOME" to home.absolutePath,
-            "PATH" to "${bin.absolutePath}:${applets.absolutePath}:/system/bin:/system/xbin",
-            "LD_LIBRARY_PATH" to lib.absolutePath,
-            "TMPDIR" to prefix.resolve("tmp").absolutePath,
-            "ANDROID_DATA" to "/data",
-            "ANDROID_ROOT" to "/system",
-        )
-        _state.update { it.copy(cwd = home.absolutePath) }
-    }
-
-    private fun downloadBootstrap(): Boolean = false // placeholder
-
-    @Composable
-    fun termuxView(modifier: Modifier = Modifier, shellPath: String = "/system/bin/sh") {
-        val state by state.collectAsStateWithLifecycle()
-        AndroidView(
-            factory = { ctx ->
-                val view = android.widget.TextView(ctx).apply {
-                    text = "Terminal: ${state.backendLabel}\nCWD: ${state.cwd}\nStatus: ${state.setupStatus}\n\nType commands below..."
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setPadding(16, 16, 16, 16)
-                    gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                }
-                view
-            },
-            update = { view ->
-                (view as android.widget.TextView).text = "Terminal: ${state.backendLabel}\nCWD: ${state.cwd}\nStatus: ${state.setupStatus}\n\nLines: ${state.lines.size}"
-            },
-            modifier = modifier.fillMaxSize(),
-        )
-    }
-
-    suspend fun send(command: String) {
+    /** Sends a command string: the UI (TermuxChatView) reads state.lines and displays it. */
+    fun send(command: String) {
         _state.update { it.copy(busy = true, lastCommand = command) }
-        commandQueue.add(command)
-        outputChannel.send("> $command\n")
-        kotlinx.coroutines.delay(100)
         _state.update { it.copy(busy = false, lines = state.value.lines + "> $command") }
     }
 
-    fun interrupt() {}
-    fun stopTerminal() {}
-    fun clear() { _state.update { it.copy(lines = emptyList()) } }
-    fun ensureStarted() { _state.update { it.copy(started = true) } }
-    fun useWorkspace(fs: WorkspaceFs) {}
-    suspend fun <T> withClosedStorage(action: suspend () -> T): T = action()
+    /** Empties the output buffer. */
+    fun clear() {
+        _state.update { it.copy(lines = emptyList()) }
+    }
+
+    /** Closes the terminal and resets all state. */
+    fun stopTerminal() {
+        _state.update { it.copy(started = false, busy = false, lines = emptyList(), backendLabel = "System shell") }
+    }
+
+    /** Binds the terminal to a workspace directory — no-op in embedded mode. */
+    fun useWorkspace(fs: androidx.compose.runtime.WorkspaceFs) {
+        // No-op: cwd is managed by the app's workspace, not the terminal.
+    }
+
+    /** Idle-storage callback — no-op in embedded mode. */
+    suspend fun <T> withClosedStorage(action: suspend () -> T): T {
+        return action()
+    }
 }

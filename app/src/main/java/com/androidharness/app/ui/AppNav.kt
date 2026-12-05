@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +90,6 @@ import com.androidharness.app.ui.settings.ProvidersScreen
 import com.androidharness.app.ui.settings.SettingsScreen
 import com.androidharness.app.ui.settings.SkillsScreen
 import com.androidharness.app.ui.setup.SetupScreen
-import com.androidharness.app.ui.terminal.TerminalScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -524,7 +522,6 @@ var combiningSession by remember { mutableStateOf<SessionEntity?>(null) }
             savedAnswers = if (activeConversation.isChat) savedAnswerRows.filter { row -> sessions.any { it.id == row.sessionId } } else emptyList(),
             onOpenSavedAnswer = { viewingSavedAnswer = it },
             onBuild = { navigateFromSidebar { nav.navigate("build-test?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
-            onTerminal = { navigateFromSidebar { nav.navigate("terminal?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
             onAutomation = { navigateFromSidebar { nav.navigate("automation") { launchSingleTop = true } } },
             onProviders = { navigateFromSidebar { nav.navigate("providers") { launchSingleTop = true } } },
             onSettings = { navigateFromSidebar { nav.navigate("settings") { launchSingleTop = true } } },
@@ -813,11 +810,6 @@ var combiningSession by remember { mutableStateOf<SessionEntity?>(null) }
                     onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() },
                 )
             }
-            composable("terminal?session={session}&project={project}", arguments = listOf(
-                navArgument("session") { defaultValue = "" }, navArgument("project") { defaultValue = "" })) { entry ->
-                TerminalScreen(container = container, sessionId = entry.arguments?.getString("session")?.takeIf { it.isNotBlank() },
-                    projectId = entry.arguments?.getString("project")?.takeIf { it.isNotBlank() }, onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() })
-            }
             composable("files?session={session}&project={project}", arguments = listOf(
                 navArgument("session") { defaultValue = "" }, navArgument("project") { defaultValue = "" })) { entry ->
                 val filesSessionId = entry.arguments?.getString("session")?.takeIf { it.isNotBlank() }
@@ -1017,7 +1009,6 @@ var combiningSession by remember { mutableStateOf<SessionEntity?>(null) }
                             com.androidharness.app.ui.learn.LearnDestination.CODE -> openChat(null, kind = com.androidharness.app.data.ConversationKind.CODE)
                             com.androidharness.app.ui.learn.LearnDestination.PROJECTS -> nav.navigate("projects")
                             com.androidharness.app.ui.learn.LearnDestination.FILES -> nav.navigate("files?project=${encode(workspaceProjectId.orEmpty())}")
-                            com.androidharness.app.ui.learn.LearnDestination.TERMINAL -> nav.navigate("terminal?project=${encode(workspaceProjectId.orEmpty())}")
                             com.androidharness.app.ui.learn.LearnDestination.BUILD_TEST -> nav.navigate("build-test?project=${encode(workspaceProjectId.orEmpty())}")
                             com.androidharness.app.ui.learn.LearnDestination.AUTOMATION -> nav.navigate("automation")
                             com.androidharness.app.ui.learn.LearnDestination.PROVIDERS -> nav.navigate("providers")

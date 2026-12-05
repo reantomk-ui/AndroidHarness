@@ -106,7 +106,7 @@ internal fun ProjectNavigationSidebar(
     onNewChat: () -> Unit, onChat: (String) -> Unit, onMessage: (MessageHit) -> Unit,
     onProjectChat: (WorkProjectEntity) -> Unit, onProjects: () -> Unit,
     onChatActions: (SessionEntity) -> Unit, onAction: (SessionEntity, SidebarChatAction) -> Unit,
-    onBuild: () -> Unit, onTerminal: () -> Unit, onAutomation: () -> Unit, onProviders: () -> Unit, onSettings: () -> Unit,
+    onBuild: () -> Unit, onAutomation: () -> Unit, onProviders: () -> Unit, onSettings: () -> Unit,
     workspaceLabel: String, workspaceSummary: String, onWorkspaces: () -> Unit,
     onCollapse: () -> Unit, currentRoute: String?, projectCreationEnabled: Boolean = true,
     changesSummary: String? = null, onChanges: () -> Unit = {},
@@ -202,8 +202,6 @@ internal fun ProjectNavigationSidebar(
                             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))) {
                         Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                SidebarToolTile("Terminal", Icons.Outlined.Terminal, Modifier.weight(1f),
-                                    selected = currentRoute?.startsWith("terminal") == true, onClick = onTerminal)
                                 SidebarToolTile("Build & test", Icons.Outlined.Build, Modifier.weight(1f),
                                     selected = currentRoute?.startsWith("build-test") == true, onClick = onBuild)
                             }

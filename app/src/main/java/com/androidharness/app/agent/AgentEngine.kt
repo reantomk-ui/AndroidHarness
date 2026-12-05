@@ -1772,8 +1772,7 @@ class AgentEngine(
         }
         val baseGrantKey = com.androidharness.app.tools.ShellPolicy.grantKey(call.name, command)
         val grantKey = route.binding?.let { "workspace:${it.id}:$baseGrantKey" } ?: baseGrantKey
-        val isSdkInstall = call.name == com.androidharness.app.tools.AndroidSdkInstallTool.NAME
-        val isPkgInstall = call.name == "pkg_install" || isSdkInstall
+        val isPkgInstall = false
         // Claude Code's PermissionRequest hook can answer an approval prompt; Notification hooks hear that one is shown.
         suspend fun askUser(request: ApprovalRequest): Boolean {
             if (hooked) {
@@ -1842,13 +1841,7 @@ class AgentEngine(
                 request.response.await()
             }
             isPkgInstall -> {
-                // Mandatory confirmation: even in FULL_ACCESS or FULL_AUTO mode,
-                // package installation ALWAYS requires explicit user confirmation (Decline or Allow).
-                val preview = when {
-                    workspace is com.androidharness.app.workspace.SshFs -> "Install requested packages on the SSH host for ${workspace.root}."
-                    isSdkInstall -> com.androidharness.app.tools.AndroidSdkInstallTool.preview(call.argumentsJson)
-                    else -> computePkgInstallPreview(call)
-                }
+                val preview = computePkgInstallPreview(call)
                 val request = ApprovalRequest(call, route.label?.let { "$it · ${tool.description}" } ?: tool.description, preview, grantKey)
                 emitEvent(AgentEvent.ApprovalNeeded(request))
                 request.response.await()
@@ -2710,7 +2703,7 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
         )
         sb.append("\n").append(com.androidharness.app.core.response.RichResponse.INSTRUCTIONS).append("\n")
         sb.append("- The live environment section is refreshed before each model request with workspace identities, device connections, runtime paths, package state and the exact exposed tools. Follow it instead of inferring access from a skill example or another chat.\n")
-        sb.append("- For Android APK builds, load the android-build skill when available. General Linux readiness is not proof of a Java/D8/SDK installation; when the tools are missing, call android_sdk_install (one approval card) instead of installing packages one by one, and verify the actual compiler/build results.\n")
+        sb.append("- For Android APK builds, load the android-build skill when available.\n")
         if (fullAccess && !multiWorkspace && !workspace.isSaf && workspace !is com.androidharness.app.workspace.SshFs) {
             sb.append(
                 "- FULL ACCESS MODE is active: the workspace sandbox is lifted. File tools may read and write ANY path on the device (absolute paths work), the shell has no command denylist, and cwd may be any directory. The user chose this deliberately; no permission prompts will appear. Work outside the workspace only when the task requires it, and stay careful with system directories (/system, /data/system, /vendor): a mistake there can break the device.\n",
@@ -2871,7 +2864,7 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
                 append("User skills: ").append(HarnessEnvironmentPrompt.value(linuxEnv.prefix.parentFile!!.resolve("skills").path)).append("; project skills: .harness/skills/; bundled skill assets are read with skill_view.\n")
                 append("App storage access granted: ").append(linuxEnv.storageAccessGranted).append('\n')
                 if (!linuxEnv.storageAccessGranted) append("Storage access is optional and the user has not granted it. Shared storage (/sdcard, /storage/emulated/0: Download, Documents, DCIM and other device folders) is blocked for file tools and for commands that run as the app user; the app asks the user when a call is blocked. The app workspace and folders the user picked keep working. Do not probe shared storage or route around a block.\n")
-                append("Use the active command's PREFIX, JAVA_HOME and HARNESS_SCRATCH; the harness sets PATH and library loading for the execution tier. Never borrow another app/package's prefix or invoke linker/su/sudo workarounds. Use pkg_search/pkg_install instead of apt/pkg directly.\n")
+                append("Use the active command's PREFIX, JAVA_HOME and HARNESS_SCRATCH; the harness sets PATH and library loading for the execution tier. Never borrow another app/package's prefix or invoke linker/su/sudo workarounds.\n")
             }
             append(HarnessEnvironmentPrompt.toolIndex(tools))
         }

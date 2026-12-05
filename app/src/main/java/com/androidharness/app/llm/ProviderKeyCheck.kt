@@ -78,9 +78,10 @@ object ProviderKeyCheck {
                     put(if (OpenAiCompatProvider.usesMaxCompletionTokens(config.baseUrl, config.model))
                         "max_completion_tokens" else "max_tokens", MAX_OUTPUT_TOKENS)
                     putJsonArray("messages") { add(userMessage()) }
+                }
             }
             ProviderType.OPENAI_RESPONSES -> {
-                if (authed) builder.header("Authorization", "Bearer $apiKey")
+                if (authed) builder.header("Authorization", "[redacted]")
                 "$base/responses" to buildJsonObject {
                     put("model", config.model)
                     put("input", PROMPT)
@@ -111,7 +112,9 @@ object ProviderKeyCheck {
             }
         }
         builder.url(url).post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-        if (HarnessProvider.isOpenCode(config)) HarnessProvider.withSession(builder, null)
+        if (HarnessProvider.isOpenCode(config)) {
+            HarnessProvider.withSession(builder, null)
+        }
         return ProviderHeaders.apply(builder, config).build()
     }
 

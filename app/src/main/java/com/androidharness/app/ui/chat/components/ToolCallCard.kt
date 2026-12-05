@@ -96,10 +96,6 @@ internal fun ToolCallCard(
     packageProgress: com.androidharness.app.data.env.PackageInstallStatus? = null,
 ) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
-    if (call.name == "pkg_install" || call.name == com.androidharness.app.tools.AndroidSdkInstallTool.NAME) {
-        PackageInstallCard(call, result, running, awaitingApproval, packageProgress)
-        return
-    }
     if (call.name == "github_create_pull_request") {
         com.androidharness.app.ui.github.PullRequestToolCard(call, result, running, awaitingApproval)
         return

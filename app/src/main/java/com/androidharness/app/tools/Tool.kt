@@ -116,13 +116,9 @@ class ToolRegistry(private val tools: List<Tool>) {
                 ApplyPatchTool(),
                 SearchFilesTool(),
                 GrepTool(),
-                ShellTool(linuxEnv, shellRouter),
-                ShellBackgroundTool(bgStore, linuxEnv, shellRouter),
                 EnvStatusTool(shizuku, linuxEnv, shellRouter),
                 DoctorTool(linuxEnv, shizuku, shellRouter, httpClient),
                 ReadLogcatTool(shizuku, router = shellRouter),
-                PkgInstallTool(linuxEnv),
-                AndroidSdkInstallTool(linuxEnv),
                 PkgSearchTool(linuxEnv),
                 PkgListTool(linuxEnv),
                 BgListTool(bgStore),
@@ -176,7 +172,6 @@ class ToolRegistry(private val tools: List<Tool>) {
                 baseTools += AutomationListTool(automations)
                 baseTools += AutomationManageTool(automations)
             }
-            if (dhizuku != null && deviceAccess != null) baseTools += DeviceOwnerShellTool(dhizuku, deviceAccess)
             if (pullRequests != null) baseTools += GitHubCreatePullRequestTool(pullRequests, sessionMessages)
             if (artifactLoader != null) {
                 baseTools.add(CreateArtifactTool(artifactLoader))
@@ -215,8 +210,6 @@ class ToolRegistry(private val tools: List<Tool>) {
                 )
             }
             if (providerRepository != null) {
-                baseTools.add(SelfConfigureTool(providerRepository, httpClient))
-                baseTools.add(ParallelAITool(providerRepository, httpClient))
             }
             return ToolRegistry(baseTools)
         }

@@ -924,7 +924,7 @@ class LinuxEnvironmentManager(
             val buildLaunchers = AndroidBuildToolchain.repairLaunchers(prefix, installedPackages())
             // Launch repair stays on the known toolchain checks. A package that
             // only fails the recorded-file check is repaired when someone asks
-            // for it (pkg_install, Update), never by a silent download at start.
+            // for it, never by a silent download at start.
             val broken = brokenInstalledPackages(checkRecordedFiles = false)
             val missing = fullPackages.filter { !installedContains(it) && it !in latePackagesPending() }
             var healNote: String? = null

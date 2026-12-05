@@ -113,12 +113,8 @@ internal fun ApprovalCard(
     onApprove: (Boolean) -> Unit,
     onDeny: () -> Unit,
 ) {
-    if (approval.call.name == com.androidharness.app.tools.AndroidSdkInstallTool.NAME) {
-        AndroidBuildToolsApprovalCard(approval, onApprove = { onApprove(false) }, onDeny = onDeny)
-        return
-    }
     val uiContext = androidx.compose.ui.platform.LocalContext.current
-    val isPkg = approval.call.name == "pkg_install" || approval.call.name == com.androidharness.app.tools.AndroidSdkInstallTool.NAME
+    val isPkg = false
     val isPullRequest = approval.call.name == "github_create_pull_request"
     // A schedule is approved one at a time, so there is no "Always" for it.
     val isReminder = approval.call.name in com.androidharness.app.tools.ReminderTools.confirmed
@@ -386,42 +382,6 @@ internal fun DiffView(diff: String) {
  * The agent asking to set up on-device Android builds. Shows what lands on the phone in plain
  * terms instead of a raw package list, plus where the SDK file comes from and its license.
  */
-@Composable
-private fun AndroidBuildToolsApprovalCard(approval: ApprovalRequest, onApprove: () -> Unit, onDeny: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val args = remember(approval.call.argumentsJson) {
-        runCatching { kotlinx.serialization.json.Json.parseToJsonElement(approval.call.argumentsJson) as kotlinx.serialization.json.JsonObject }.getOrNull()
-    }
-    val plan = remember(args) { args?.let { runCatching { com.androidharness.app.tools.AndroidSdkInstallTool.plan(it) }.getOrNull() } }
-    val reason = (args?.get("reason") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
-    ActionCard(
-        title = androidx.compose.ui.res.stringResource(R.string.build_tools_card_title),
-        icon = Icons.Outlined.Android,
-        iconTint = scheme.tertiary,
-        actions = {
-            TextButton(onClick = onDeny) { Text(androidx.compose.ui.res.stringResource(R.string.build_tools_not_now)) }
-            Button(onClick = onApprove) { Text(androidx.compose.ui.res.stringResource(R.string.build_tools_install)) }
-        },
-    ) {
-        Text(reason ?: androidx.compose.ui.res.stringResource(R.string.build_tools_card_body),
-            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        if (plan == null) {
-            CodePanel(prettyArgs(approval.call.argumentsJson), label = approval.call.name)
-            return@ActionCard
-        }
-        androidx.compose.material3.Surface(color = scheme.surfaceContainerHighest.copy(alpha = .6f),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AndroidBuildToolsComponents(plan.gradle, plan.api)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(androidx.compose.ui.res.stringResource(R.string.build_tools_download_note),
-            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-    }
-}
-
 /** One row per thing the setup installs; reused by the Terminal settings panel. */
 @Composable
 internal fun AndroidBuildToolsComponents(gradle: Boolean, api: Int, installed: (String) -> Boolean? = { null }) {
