@@ -488,10 +488,7 @@ class AppContainer(val appContext: Context) {
     suspend fun refreshGitHubAuth() = linuxEnv.refreshGitHub(shizuku, strict = true)
 
     init {
-        // Set up full Termux environment on app startup (downloads bootstrap if needed)
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-            terminal.setup()
-        }
+        // Termux terminal is embedded in chat; no bootstrap needed.
 
         runtimePolicy.start(onBackgroundDisabled = {
             runManager.stopIfBackgroundDisabled()
