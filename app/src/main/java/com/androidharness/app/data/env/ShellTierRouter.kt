@@ -4,22 +4,18 @@ import android.content.Context
 import com.androidharness.app.data.env.ShizukuManager
 import com.androidharness.app.tools.ToolResult
 
-/**
- * Stub ShellTierRouter — replaces the deleted shell terminal toolkit.
- * All shell execution is disabled; commands return an empty/no-op result.
- */
 enum class ExecutionTier {
-    NORMAL, SHIZUKU, ROOT, APP, APP_LINUX, PRIVILEGED
+    NORMAL, SHIZUKU, ROOT, APP, APP_LINUX, PRIVILEGED, TOYBOX
 }
 
 data class ShellRunResult(
     val exitCode: Int = 0,
     val ok: Boolean = false,
-    val rawStdout: String = "",
-    val rawStderr: String = "",
     val rawOutput: String = "",
+    val rawStderr: String = "",
     val tier: ExecutionTier = ExecutionTier.NORMAL,
     val note: String? = null,
+    val timedOut: Boolean = false,
 )
 
 class ShellTierRouter(
