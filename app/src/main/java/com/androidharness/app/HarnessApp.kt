@@ -472,10 +472,9 @@ class AppContainer(val appContext: Context) {
     val clockAlarms = com.androidharness.app.reminders.ClockAlarms(appContext)
     val projectDeletion = com.androidharness.app.workspace.ProjectDeletion(this)
     internal var telegram = com.androidharness.app.telegram.TelegramManager(this)
-    val interactiveTerminal = com.androidharness.app.terminal.InteractiveTerminalManager(linuxEnv, runManager)
-    val terminal = com.androidharness.app.data.TerminalManager(appContext, linuxEnv, shizuku, runManager, shellRouter, interactiveTerminal)
     val storage = com.androidharness.app.data.storage.StorageManager(this)
-    val projectChecks = com.androidharness.app.data.ProjectCheckStore(appContext, terminal)
+    val terminal = com.androidharness.app.data.TerminalManagerStub(appContext)
+    val projectChecks = com.androidharness.app.data.ProjectCheckStore(appContext)
 
     /**
      * Applies a GitHub token change end-to-end: re-materialize the prefix
@@ -494,7 +493,6 @@ class AppContainer(val appContext: Context) {
                 // One unavailable device backend must not disable the policy observer.
                 runCatching { telegram.suspendForBackground() }
                 runCatching { ftpShare.stop() }
-                runCatching { terminal.stopTerminal() }
                 runCatching { backgroundProcesses.killAll() }
                 AgentService.stop(appContext)
             }

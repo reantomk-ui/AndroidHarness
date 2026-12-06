@@ -106,7 +106,7 @@ class StorageManager(private val container: AppContainer) {
     suspend fun uninstallToolchain() = withContext(Dispatchers.IO) { withIdle { env.uninstall() } }
 
     private suspend fun <T> withIdle(action: suspend () -> T): T = container.runManager.withIdleStorage {
-        container.backgroundProcesses.withIdleStorage { container.terminal.withClosedStorage(action) }
+        container.backgroundProcesses.withIdleStorage { action() }
     }
 
     /**
