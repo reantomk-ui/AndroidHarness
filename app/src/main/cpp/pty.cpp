@@ -13,7 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
@@ -55,9 +54,9 @@ void freeArgv(char **argv) {
 }
 
 void closeInheritedFds() {
-#ifdef __NR_close_range
-    if (syscall(__NR_close_range, 3, ~0U, 0) == 0) return;
-#endif
+    // close_range (syscall 436) can be blocked by Android seccomp filters,
+    // delivering SIGSYS instead of ENOSYS. Use the portable /proc/self/fd
+    // scan instead, which never touches a filtered syscall.
     DIR *dir = opendir("/proc/self/fd");
     if (dir == nullptr) {
         long max = sysconf(_SC_OPEN_MAX);

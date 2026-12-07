@@ -20,7 +20,7 @@ plugins {
 // the NDK is absent. Real builds install the pinned NDK and keep native code.
 // AGP resolves a pinned version only from <sdk>/ndk/<version>, so a foreign
 // ANDROID_NDK_HOME (CI images export one) must not enable the native block.
-val pinnedNdk = "27.2.12479018"
+val pinnedNdk = "28.2.13676358"
 val githubBuildProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }

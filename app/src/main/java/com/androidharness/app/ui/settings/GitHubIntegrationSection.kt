@@ -69,7 +69,7 @@ internal fun GitHubIntegrationSection(container: AppContainer) {
                 TextButton(onClick = { container.github.cancelSignIn() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_chatgpt_cancel_signin)) }
             } else if (!patForm && !state.busy) {
                 Button(onClick = { message = null; container.github.startSignIn(workflow) },
-                    enabled = !working && container.github.clientId.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                    enabled = !working, modifier = Modifier.fillMaxWidth()) {
                     Text(if (state.login == null) uiContext.getString(R.string.ui_sign_in_with_github) else uiContext.getString(R.string.ui_sign_in_with_another_account))
                 }
                 if (container.github.clientId.isBlank()) Text(stringResource(R.string.settings_github_signin_unavailable),

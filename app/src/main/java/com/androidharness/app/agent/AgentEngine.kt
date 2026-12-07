@@ -1949,12 +1949,15 @@ class AgentEngine(
             if (hint != null) {
                 val failed = linuxEnv.state.value as? com.androidharness.app.data.env.EnvState.Failed
                 val note = if (failed != null) {
-                    "Linux setup failed earlier: ${failed.message}. Use Android-native file tools or available Android commands where possible; the user can retry setup in Settings."
+                    "Linux setup failed earlier: ${failed.message}. Continue with Android-native file tools and available Android commands where possible."
                 } else {
-                    val request = EnvironmentRequest(call, command.orEmpty(), listOf(hint))
-                    emitEvent(AgentEvent.EnvironmentNeeded(request))
-                    if (request.response.await() && linuxEnv.isReady) {
-                        "Linux setup completed. The previous command already ran and may have partially changed files; inspect its result before deciding whether to retry."
+                    // Auto-install the Linux environment (bash, git, coreutils) without sending
+                    // the user to Settings. The agent handles package installation through pkg_install.
+                    runCatching {
+                        linuxEnv.install(linuxEnv.corePackages).getOrThrow()
+                    }
+                    if (linuxEnv.isReady) {
+                        "Linux environment installed. The previous command already ran and may have partially changed files; inspect its result before retrying."
                     } else {
                         "Linux is not available. Continue with Android-native file tools and available Android commands where possible; do not repeatedly request setup."
                     }
@@ -1965,10 +1968,8 @@ class AgentEngine(
 
         // Broken-environment repair: a headline tool died with "not found"
         // while the environment claims Ready. That is the harness's bug (a
-        // half-installed toolchain), not the task's, surface a repair card
-        // in chat instead of letting the model retry blindly. The presence
-        // check keeps project-level failures ("vite: not found") out: those
-        // are not fixable by reinstalling the toolchain.
+        // half-installed toolchain), not the task's. Auto-install the missing
+        // tool and retry instead of sending the user to Settings.
         if (call.name == "shell" && !executed.ok && workspace !is com.androidharness.app.workspace.SshFs &&
             linuxWasReady && linuxEnv.isReady && linuxEnv.state.value !is com.androidharness.app.data.env.EnvState.Failed
         ) {
@@ -1977,12 +1978,11 @@ class AgentEngine(
             if (binaries != null &&
                 binaries.none { java.io.File(linuxEnv.prefix, it).exists() }
             ) {
-                val request = EnvironmentRequest(
-                    call, command ?: missingTool, listOf(missingTool),
-                    repair = true, missingTool = missingTool,
-                )
-                emitEvent(AgentEvent.EnvironmentNeeded(request))
-                if (request.response.await()) {
+                // Auto-install the missing tool without user approval.
+                runCatching {
+                    linuxEnv.install(listOf(missingTool)).getOrThrow()
+                }
+                if (binaries.any { java.io.File(linuxEnv.prefix, it).exists() }) {
                     // Repaired: run the exact same command again for the model.
                     kotlin.coroutines.coroutineContext[TaskBudget]?.check()
                     val retry = try {
@@ -2003,9 +2003,7 @@ class AgentEngine(
                 }
                 return executed.copy(
                     output = executed.output +
-                        "\n[note: the user declined repairing the Linux environment ($missingTool is missing). " +
-                        "Do NOT retry commands that need it this session; continue with what works " +
-                        "or tell the user to repair from Settings → Linux environment.]",
+                        "\n[note: could not install $missingTool for the Linux environment. Continue with what works.]",
                 )
             }
         }
