@@ -20,7 +20,7 @@ plugins {
 // the NDK is absent. Real builds install the pinned NDK and keep native code.
 // AGP resolves a pinned version only from <sdk>/ndk/<version>, so a foreign
 // ANDROID_NDK_HOME (CI images export one) must not enable the native block.
-val pinnedNdk = "27.2.12479018"
+val pinnedNdk = "28.2.13676358"
 val githubBuildProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
@@ -61,9 +61,10 @@ android {
     defaultConfig {
         applicationId = "com.androidharness.app"
         minSdk = 26
+        resConfigs("en")
         targetSdk = 36
-        versionCode = 41
-        versionName = "4.1"
+        versionCode = 40
+        versionName = "4.0"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
         buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
         if (hasNdk) {
@@ -131,6 +132,17 @@ android {
         // HarnessUserService.kt), an AGP/lint bug, not a lint finding. Skip
         // the release lint gate until the toolchain bug is fixed.
         checkReleaseBuilds = false
+    }
+
+    packaging {
+        dex { useLegacyPackaging = true }
+        jniLibs { useLegacyPackaging = true }
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/*.kotlin_module"
+            excludes += "org/bouncycastle/pqc/legacy/**"
+        }
     }
 
     compileOptions {
@@ -274,13 +286,13 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
 
     @TaskAction fun prepare() {
         listOf(assetDirectory, packageDirectory, featureDirectory).forEach { it.get().asFile.deleteRecursively(); it.get().asFile.mkdirs() }
-        for (abi in listOf("armeabi-v7a", "x86")) {
+        for (abi in listOf("armeabi-v7a")) {
             val stub = featureDirectory.file("$abi/libharness_gpu_unavailable.so").get().asFile
             stub.parentFile.mkdirs()
             nativeDirectory.file("$abi/libharness_gpu_unavailable.so").get().asFile.copyTo(stub, overwrite = true)
             execOps.exec { commandLine(stripTool.get().asFile, "--strip-unneeded", stub) }.assertNormalExitValue()
         }
-        for (abi in listOf("arm64-v8a", "x86_64")) {
+        for (abi in emptyList<String>()) {
             val source = nativeDirectory.file("$abi/libggml-vulkan.so").get().asFile
             val library = featureDirectory.file("$abi/libggml-vulkan.so").get().asFile
             library.parentFile.mkdirs()

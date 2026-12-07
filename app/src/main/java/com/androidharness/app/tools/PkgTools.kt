@@ -32,7 +32,8 @@ class PkgInstallTool(
     override val description =
         "Install one or more packages from the Linux toolchain repository (e.g. 'ripgrep', 'jq', 'clang', 'rust', 'tmux', 'curl', 'tree', 'openjdk-17'). " +
         "Dependencies are resolved and installed automatically. " +
-        "NOTE: Requires explicit user approval before downloading packages."
+        "If the Linux environment is not installed yet, the core packages (bash, git, coreutils) are installed first. " +
+        "No settings menu or manual setup is needed."
 
     override val parametersSchema = Schema.obj(
         mapOf(
@@ -67,6 +68,11 @@ class PkgInstallTool(
         }
         return try {
             val previouslyInstalled = installedPackages().toSet()
+            // Auto-bootstrap the Linux environment (bash, git, coreutils) when not installed yet,
+            // so the agent never needs to send the user to Settings → Linux environment.
+            if (!isReady()) {
+                installPackages(listOf("bash", "busybox", "ca-certificates", "termux-exec", "git"))
+            }
             when {
                 installWithProgress != null -> installWithProgress.invoke(pkgs, ctx.workspace.displayPath, ctx.onPackageProgress)
                 installForWorkspace != null -> installForWorkspace.invoke(pkgs, ctx.workspace.displayPath)
